@@ -1,4 +1,6 @@
 #include "wiiu.h"
+#include "frame_buffers.h"
+#include "log.h"
 
 #include <sps.h>
 
@@ -22,13 +24,16 @@
 #define H264_FRAME_HEIGHT(h) (((h) + 0xf) & ~0xf)
 #define H264_MAX_FRAME_SIZE H264_FRAME_SIZE(H264_FRAME_PITCH(2800), 1408)
 
-#define DECODER_BUFFER_SIZE 92*1024
+// A frame which is encoded without the ones before it can be many times larger than the others
+#define DECODER_BUFFER_SIZE (1024 * 1024)
 
-yuv_texture_t textures[NUM_BUFFERS];
-uint32_t currentTexture;
+yuv_texture_t textures[FRAME_BUFFERS];
 
 static void* decoder;
 static char* decodebuffer;
+
+// For the log
+static int decoded_frames, failed_frames, large_frames, largest_frame;
 
 static float visibleHeight = 1.0f;
 
@@ -133,7 +138,7 @@ static int wiiu_decoder_setup(int videoFormat, int width, int height, int redraw
     return -1;
   }
 
-  for (int i = 0; i < NUM_BUFFERS; i++) {
+  for (int i = 0; i < FRAME_BUFFERS; i++) {
     createYUVTextures(&textures[i].yTex, &textures[i].uvTex, width, height);
     if (textures[i].yTex.surface.image == NULL) {
       fprintf(stderr, "Not enough memory\n");
@@ -146,7 +151,7 @@ static int wiiu_decoder_setup(int videoFormat, int width, int height, int redraw
       return -1;
     }
   }
-  currentTexture = 0;
+  decoded_frames = failed_frames = large_frames = largest_frame = 0;
   visibleHeight = (float) height / H264_FRAME_HEIGHT(height);
 
   decodebuffer = memalign(H264_MEM_ALIGNMENT, DECODER_BUFFER_SIZE + 64);
@@ -159,6 +164,8 @@ static int wiiu_decoder_setup(int videoFormat, int width, int height, int redraw
 }
 
 static void wiiu_decoder_cleanup() {
+  wiiu_log("Decoded %d frames, %d failed, %d too large, largest: %d bytes", decoded_frames, failed_frames,
+           large_frames, largest_frame);
   H264DECFlush(decoder);
   H264DECEnd(decoder);
   H264DECClose(decoder);
@@ -168,16 +175,20 @@ static void wiiu_decoder_cleanup() {
   free(decodebuffer);
   decodebuffer = NULL;
 
-  for (int i = 0; i < NUM_BUFFERS; i++) {
+  for (int i = 0; i < FRAME_BUFFERS; i++) {
     free(textures[i].yTex.surface.image);
     textures[i].yTex.surface.image = NULL;
   }
 }
 
 static int wiiu_decoder_submit_decode_unit(PDECODE_UNIT decodeUnit) {
+  if (decodeUnit->fullLength > largest_frame)
+    largest_frame = decodeUnit->fullLength;
   if (decodeUnit->fullLength > DECODER_BUFFER_SIZE) {
     fprintf(stderr, "Video decode buffer too small\n");
-    return DR_OK;
+    large_frames++;
+    // The next frames build upon this one, without a new start they would show errors
+    return DR_NEED_IDR;
   }
 
   PLENTRY entry = decodeUnit->bufferList;
@@ -191,24 +202,21 @@ static int wiiu_decoder_submit_decode_unit(PDECODE_UNIT decodeUnit) {
   int res = H264DECSetBitstream(decoder, decodebuffer, length, 0);
   if (res != 0) {
     printf("h264_wiiu: Error setting bitstream 0x%07X\n", res);
+    failed_frames++;
     return DR_NEED_IDR;
   }
 
-  yuv_texture_t* tex = &textures[currentTexture];
+  yuv_texture_t *tex = wiiu_stream_next_frame();
 
   res = H264DECExecute(decoder, tex->yTex.surface.image);
   if ((res & ~0xff) != 0) {
     printf("h264_wiiu: Error decoding frame 0x%07X\n", res);
+    failed_frames++;
     return DR_NEED_IDR;
   }
 
-  add_frame(tex);
-
-  currentTexture++;
-
-  if (currentTexture >= NUM_BUFFERS) {
-    currentTexture = 0;
-  }
+  decoded_frames++;
+  wiiu_stream_add_frame(tex);
 
   return DR_OK;
 }

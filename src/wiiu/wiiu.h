@@ -26,18 +26,18 @@ void wiiu_stream_set_gamepad_video(bool enabled);
 void wiiu_stream_fini(void);
 void wiiu_setup_renderstate(void);
 
-#define NUM_BUFFERS 2
-
 typedef struct {
   GX2Texture yTex;
   GX2Texture uvTex;
 } yuv_texture_t;
+extern yuv_texture_t textures[];
 
 // Part of the texture which contains the picture, from 0 to 1
 float wiiu_decoder_visible_height(void);
 
-void* get_frame(void);
-void add_frame(yuv_texture_t* msg);
+// The one to decode to
+yuv_texture_t *wiiu_stream_next_frame(void);
+void wiiu_stream_add_frame(const yuv_texture_t *frame);
 
 extern AUDIO_RENDERER_CALLBACKS audio_callbacks_wiiu;
 void wiiu_audio_init(void);

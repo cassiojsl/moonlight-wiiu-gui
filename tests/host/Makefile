@@ -8,10 +8,10 @@ CFLAGS  := -std=gnu11 -g -O1 -Wall -Wextra -Wno-unused-parameter -Werror \
            -isystem $(ROOT)/third_party/moonlight-common-c/src $(shell pkg-config --cflags $(PKGS))
 LDLIBS  := $(shell pkg-config --libs $(PKGS)) -lexpat -lz -lm
 
-TESTS   := test_conf test_frame_queue test_canvas test_app test_settings render_screens test_job_queue test_xml test_input test_net_scan
+TESTS   := test_conf test_frame_buffers test_canvas test_app test_settings render_screens test_job_queue test_xml test_input test_net_scan
 
 test_conf_SRC := $(ROOT)/src/conf_store.c
-test_frame_queue_SRC := $(ROOT)/src/wiiu/frame_queue.c
+test_frame_buffers_SRC := $(ROOT)/src/wiiu/frame_buffers.c
 APP_SRC := fake_backend.c $(ROOT)/src/conf_store.c $(ROOT)/src/ui/ui_app.c $(ROOT)/src/ui/ui_settings.c $(ROOT)/src/ui/ui_strings.c $(ROOT)/src/ui/ui_image.c
 test_app_SRC := $(APP_SRC)
 test_settings_SRC := $(APP_SRC)

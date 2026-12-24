@@ -1,5 +1,5 @@
 #include "wiiu.h"
-#include "frame_queue.h"
+#include "frame_buffers.h"
 
 #include <stdlib.h>
 #include <stdio.h>
@@ -29,13 +29,13 @@ static float drcScreenSize[2];
 
 static bool gamepadVideo = true;
 
-static OSFastMutex queueMutex;
-static frame_queue_t queue;
+static OSFastMutex buffersMutex;
+static frame_buffers_t buffers;
 
 void wiiu_stream_init(void)
 {
-  OSFastMutex_Init(&queueMutex, "");
-  frame_queue_reset(&queue);
+  OSFastMutex_Init(&buffersMutex, "");
+  frame_buffers_reset(&buffers);
 
   if (!WHBGfxLoadGFDShaderGroup(&shaderGroup, 0, display_gsh)) {
     printf("Cannot load shader\n");
@@ -92,11 +92,23 @@ void wiiu_stream_init(void)
   GX2Invalidate(GX2_INVALIDATE_MODE_CPU_ATTRIBUTE_BUFFER, drcAttribs, ATTRIB_SIZE);
 }
 
+static yuv_texture_t *take_frame(void)
+{
+  OSFastMutex_Lock(&buffersMutex);
+  int index = frame_buffers_take(&buffers);
+  OSFastMutex_Unlock(&buffersMutex);
+  return index >= 0 ? &textures[index] : NULL;
+}
+
 void wiiu_stream_draw(void)
 {
-  yuv_texture_t* tex = get_frame();
+  yuv_texture_t *tex = take_frame();
   if (tex) {
     WHBGfxBeginRender();
+
+    // The textures are used again and again, parts of an older frame could still be in the cache of the GPU
+    GX2Invalidate(GX2_INVALIDATE_MODE_TEXTURE, tex->yTex.surface.image,
+                  tex->yTex.surface.imageSize + tex->uvTex.surface.imageSize);
 
     // TV
     WHBGfxBeginRenderTV();
@@ -170,24 +182,24 @@ void wiiu_stream_begin(void)
 
 void wiiu_stream_reset(void)
 {
-  OSFastMutex_Lock(&queueMutex);
-  frame_queue_reset(&queue);
-  OSFastMutex_Unlock(&queueMutex);
+  OSFastMutex_Lock(&buffersMutex);
+  frame_buffers_reset(&buffers);
+  OSFastMutex_Unlock(&buffersMutex);
 }
 
-void* get_frame(void)
+yuv_texture_t *wiiu_stream_next_frame(void)
 {
-  OSFastMutex_Lock(&queueMutex);
-  void* frame = frame_queue_pop_latest(&queue);
-  OSFastMutex_Unlock(&queueMutex);
-  return frame;
+  OSFastMutex_Lock(&buffersMutex);
+  int index = frame_buffers_next(&buffers);
+  OSFastMutex_Unlock(&buffersMutex);
+  return &textures[index];
 }
 
-void add_frame(yuv_texture_t* msg)
+void wiiu_stream_add_frame(const yuv_texture_t *frame)
 {
-  OSFastMutex_Lock(&queueMutex);
-  frame_queue_push(&queue, msg);
-  OSFastMutex_Unlock(&queueMutex);
+  OSFastMutex_Lock(&buffersMutex);
+  frame_buffers_done(&buffers, frame - textures);
+  OSFastMutex_Unlock(&buffersMutex);
 }
 
 void wiiu_setup_renderstate(void)
