@@ -17,109 +17,102 @@
  * along with Moonlight; if not, see <http://www.gnu.org/licenses/>.
  */
 
-#include "connection.h"
 #include "conf_store.h"
-
-#include <Limelight.h>
+#include "ui_app.h"
+#include "ui_screens.h"
+#include "version.h"
+#include "wiiu/backend.h"
+#include "wiiu/wiiu.h"
 
 #include <SDL2/SDL.h>
 
-#include <client.h>
-#include <errors.h>
+#include <coreinit/memory.h>
+#include <coreinit/userconfig.h>
+#include <gx2/event.h>
+#include <whb/gfx.h>
 
 #include <stdio.h>
-#include <stdlib.h>
-#include <stdbool.h>
 #include <string.h>
-#include <unistd.h>
-#include <limits.h>
-#include <sys/types.h>
-#include <sys/socket.h>
-#include <netinet/in.h>
-#include <netdb.h>
-#include <arpa/inet.h>
-
-#include "wiiu/wiiu.h"
-#include <whb/gfx.h>
-#include <vpad/input.h>
+#include <sys/stat.h>
 
 #ifdef DEBUG
 void Debug_Init();
 #endif
 
-#define SCREEN_BAR "\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501" \
-  "\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501" \
-  "\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\n"
+#define LANGUAGE_PORTUGUESE 9
 
-int state = STATE_INVALID;
+static CONFIGURATION config;
+static ui_app_t app;
+static bool streaming;
 
-int is_error = 0;
-char message_buffer[1024] = "\0";
+static ui_lang_t system_language(void) {
+  uint32_t language = 0;
+  UCHandle handle = UCOpen();
+  if (handle < 0)
+    return LANG_EN;
 
-static int get_app_id(GS_CLIENT client, PSERVER_DATA server, const char *name) {
-  PAPP_LIST list = NULL;
-  if (gs_applist(client, server, &list) != GS_OK) {
-    fprintf(stderr, "Can't get app list\n");
-    return -1;
-  }
-
-  while (list != NULL) {
-    if (strcmp(list->name, name) == 0)
-      return list->id;
-
-    list = list->next;
-  }
-  return -1;
+  UCSysConfig setting __attribute__((aligned(0x40))) = {
+    .name = "cafe.language",
+    .access = 0x777,
+    .dataType = UC_DATATYPE_UNSIGNED_INT,
+    .error = UC_ERROR_OK,
+    .dataSize = sizeof(language),
+    .data = &language,
+  };
+  UCError error = UCReadSysConfig(handle, 1, &setting);
+  UCClose(handle);
+  return error == UC_ERROR_OK && language == LANGUAGE_PORTUGUESE ? LANG_PT : LANG_EN;
 }
 
-static int stream(GS_CLIENT client, PSERVER_DATA server, PCONFIGURATION config) {
-  // TODO replaced by the app selection
-  const char *app_name = config->default_app[0] ? config->default_app : "Steam";
-  int appId = get_app_id(client, server, app_name);
-  if (appId<0) {
-    fprintf(stderr, "Can't find app %s\n", app_name);
-    sprintf(message_buffer, "Can't find app %s\n", app_name);
-    is_error = 1;
-    return -1;
+static void begin_stream(void) {
+  streaming = true;
+  wiiu_proc_set_home_enabled(0);
+  start_input_thread();
+}
+
+static void end_stream(void) {
+  streaming = false;
+  stop_input_thread();
+  // The frames are gone once the connection is closed
+  GX2DrawDone();
+  wiiu_backend_stop_stream(config.quitappafter);
+  wiiu_proc_set_home_enabled(1);
+}
+
+static void handle_events(void) {
+  ui_event_t event;
+  while (wiiu_backend_poll(&event)) {
+    if (event.type == EV_STREAM_STARTED && !streaming)
+      begin_stream();
+    else if (event.type == EV_STREAM_ENDED && streaming)
+      end_stream();
+    ui_app_event(&app, &event);
   }
+}
 
-  int gamepads = wiiu_input_num_controllers();
-  int gamepad_mask = 0;
-  for (int i = 0; i < gamepads; i++)
-    gamepad_mask = (gamepad_mask << 1) + 1;
+static void run(void) {
+  while (wiiu_proc_running()) {
+    handle_events();
 
-  int ret = gs_start_app(client, server, &config->stream, appId, server->isGfe, false, config->localaudio, gamepad_mask);
-  if (ret < 0) {
-    if (ret == GS_NOT_SUPPORTED_4K)
-      fprintf(stderr, "Server doesn't support 4K\n");
-    else if (ret == GS_NOT_SUPPORTED_MODE)
-      fprintf(stderr, "Server doesn't support %dx%d (%d fps) or remove --nounsupported option\n", config->stream.width, config->stream.height, config->stream.fps);
-    else if (ret == GS_NOT_SUPPORTED_SOPS_RESOLUTION)
-      fprintf(stderr, "Optimal Playable Settings isn't supported for the resolution %dx%d, use supported resolution or add --nosops option\n", config->stream.width, config->stream.height);
-    else if (ret == GS_ERROR)
-      fprintf(stderr, "Gamestream error: %s\n", gs_get_error_message());
-    else
-      fprintf(stderr, "Errorcode starting app: %d\n", ret);
-      
-    sprintf(message_buffer, "Errorcode starting app: %d\n", ret);
-    is_error = 1;
-    return -1;
+    if (streaming) {
+      if (wiiu_input_stop_requested())
+        wiiu_backend_stream_ended(0);
+      wiiu_stream_draw();
+      continue;
+    }
+
+    ui_input_t input = {0};
+    wiiu_input_menu(&input);
+    ui_app_input(&app, &input);
+    // The stream could start with the next event
+    wiiu_input_configure(&config);
+    wiiu_stream_set_gamepad_video(config.gamepad_video);
+
+    bool changed = ui_app_take_dirty(&app);
+    if (changed)
+      ui_draw(&app);
+    wiiu_present(ui_canvas_pixels(), changed);
   }
-
-
-  if (config->debug_level > 0) {
-    printf("Stream %d x %d, %d fps, %d kbps\n", config->stream.width, config->stream.height, config->stream.fps, config->stream.bitrate);
-  }
-
-  wiiu_stream_reset();
-  if (LiStartConnection(&server->serverInfo, &config->stream, &connection_callbacks, &decoder_callbacks_wiiu, &audio_callbacks_wiiu, NULL, 0, NULL, 0) != 0) {
-    fprintf(stderr, "Failed to start connection\n");
-    sprintf(message_buffer, "Failed to start connection\n");
-    is_error = 1;
-    return -1;
-  }
-
-  return 0;
 }
 
 int main(int argc, char* argv[]) {
@@ -127,272 +120,49 @@ int main(int argc, char* argv[]) {
 
 #ifdef DEBUG
   Debug_Init();
-  printf("Moonlight Wii U started\n");
 #endif
+  printf("Moonlight Wii U %s started\n", VERSION_STRING);
 
   WHBGfxInit();
   wiiu_setup_renderstate();
-
   SDL_InitSubSystem(SDL_INIT_AUDIO);
-
   wiiu_net_init();
-
   wiiu_input_init();
+  wiiu_stream_init();
 
-  Font_Init();
+  void *font = NULL;
+  uint32_t font_size = 0;
+  OSGetSharedData(OS_SHAREDDATATYPE_FONT_STANDARD, 0, &font, &font_size);
+  ui_set_language(system_language());
 
-  Font_SetSize(50);
-  Font_SetColor(255, 255, 255, 255);
-  Font_Print(8, 58, "Reading configuration...");
-  Font_Draw_TVDRC();
-
-  CONFIGURATION config;
+  // The app can be installed without this folder
+  mkdir(MOONLIGHT_WIIU_PATH, 0777);
   conf_defaults(&config);
   conf_load(MOONLIGHT_WIIU_PATH "/moonlight.conf", &config);
-  config.stream.bitrate = conf_effective_bitrate(&config);
-  wiiu_input_configure(&config);
 
-  if (config.host_count == 0) {
-    fprintf(stderr, "Specify an IP address\n");
-    Font_Clear();
-    Font_Print(8, 58, "Specify an IP address in the configuration file.\nMake sure to remove the '#' in front of the 'address' line.");
-    state = STATE_INVALID;
-  }
-  else {
-    // automatically connect on first launch
-    state = STATE_CONNECTING;
-  }
-
-  wiiu_stream_init(config.stream.width, config.stream.height);
-
-  GS_CLIENT client = gs_new(MOONLIGHT_WIIU_PATH "/keys");
-  if (client == NULL && gs_get_error(NULL) == GS_BAD_CONF) {
-    if (gs_conf_init(MOONLIGHT_WIIU_PATH "/keys") != GS_OK) {
-      fprintf(stderr, "Failed to create client info: %s\n", gs_get_error_message());
-      Font_Clear();
-      Font_Printf(8, 58, "Failed to create client info:\n %s.", gs_get_error_message());
-      state = STATE_INVALID;
-    } else {
-      client = gs_new(MOONLIGHT_WIIU_PATH "/keys");
-    }
+  bool ready = wiiu_present_init();
+  ready = ui_canvas_init(font, font_size) && ready;
+  ready = wiiu_backend_init(MOONLIGHT_WIIU_PATH "/keys", MOONLIGHT_WIIU_PATH "/moonlight.conf") && ready;
+  if (ready) {
+    ui_app_init(&app, &config, wiiu_backend());
+    run();
+  } else {
+    fprintf(stderr, "Failed to initialize\n");
+    wiiu_proc_stop_running();
+    while (wiiu_proc_running())
+      ;
   }
 
-  if (client == NULL) {
-    fprintf(stderr, "Failed to create GameStream client: %s\n", gs_get_error_message());
-    Font_Clear();
-    Font_Printf(8, 58, "Failed to create GameStream client:\n %s.", gs_get_error_message());
-    state = STATE_INVALID;
-  }
-
-  SERVER_DATA server;
-  while (wiiu_proc_running()) {
-    switch (state) {
-      case STATE_INVALID: {
-        Font_Draw_TVDRC();
-        break;
-      }
-      case STATE_DISCONNECTED: {
-        Font_Clear();
-        Font_SetSize(50);
-        Font_SetColor(255, 255, 255, 255);
-
-        Font_Printf(8, 58, "Moonlight Wii U %s (Disconnected)\n"
-                           SCREEN_BAR
-                           "Press \ue000 to connect to %s", VERSION_STRING, config.hosts[0].address);
-
-        if (is_error) {
-          Font_SetColor(255, 0, 0, 255);
-        }
-        else {
-          Font_SetColor(0, 255, 0, 255);
-        }
-        Font_SetSize(50);
-        Font_Print(8, 400, message_buffer);
-
-        Font_Draw_TVDRC();
-
-        uint32_t btns = wiiu_input_buttons_triggered();
-        if (btns & VPAD_BUTTON_A) {
-          message_buffer[0] = '\0';
-          state = STATE_CONNECTING;
-        }
-        break;
-      }
-      case STATE_CONNECTING: {
-        printf("Connecting to %s...\n", config.hosts[0].address);
-
-        Font_Clear();
-        Font_SetSize(50);
-        Font_SetColor(255, 255, 255, 255);
-
-        Font_Printf(8, 58, "Connecting to %s...\n", config.hosts[0].address);
-        Font_Draw_TVDRC();
-
-        int ret;
-        if ((ret = gs_get_status(client, &server, config.hosts[0].address, true)) == GS_OUT_OF_MEMORY) {
-          fprintf(stderr, "Not enough memory\n");
-          sprintf(message_buffer, "Not enough memory\n");
-          is_error = 1;
-          state = STATE_DISCONNECTED;
-          break;
-        } else if (ret == GS_ERROR) {
-          fprintf(stderr, "Gamestream error: %s\n", gs_get_error_message());
-          sprintf(message_buffer, "Gamestream error:\n%s\n", gs_get_error_message());
-          is_error = 1;
-          state = STATE_DISCONNECTED;
-          break;
-        } else if (ret == GS_INVALID) {
-          fprintf(stderr, "Invalid data received from server: %s\n", gs_get_error_message());
-          sprintf(message_buffer, "Invalid data received from server:\n%s\n", gs_get_error_message());
-          is_error = 1;
-          state = STATE_DISCONNECTED;
-          break;
-        } else if (ret == GS_UNSUPPORTED_VERSION) {
-          fprintf(stderr, "Unsupported version: %s\n", gs_get_error_message());
-          sprintf(message_buffer, "Unsupported version:\n%s\n", gs_get_error_message());
-          is_error = 1;
-          state = STATE_DISCONNECTED;
-          break;
-        } else if (ret != GS_OK) {
-          fprintf(stderr, "Can't connect to server %s\n", config.hosts[0].address);
-          sprintf(message_buffer, "Can't connect to server\n");
-          is_error = 1;
-          state = STATE_DISCONNECTED;
-          break;
-        }
-
-        if (config.debug_level > 0) {
-          printf("NVIDIA %s, GFE %s (%s, %s)\n", server.gpuType, server.serverInfo.serverInfoGfeVersion, server.gsVersion, server.serverInfo.serverInfoAppVersion);
-          printf("Server codec flags: 0x%x\n", server.serverInfo.serverCodecModeSupport);
-        }
-
-        if (config.autostream) {
-          state = STATE_START_STREAM;
-          break;
-        }
-
-        state = STATE_CONNECTED;
-        break;
-      }
-      case STATE_CONNECTED: {
-        Font_Clear();
-        Font_SetSize(50);
-        Font_SetColor(255, 255, 255, 255);
-
-        Font_Printf(8, 58, "Moonlight Wii U %s (Connected to %s)\n"
-                           SCREEN_BAR
-                           "Press \ue000 to stream\nPress \ue001 to pair\n", VERSION_STRING, config.hosts[0].address);
-
-        if (is_error) {
-          Font_SetColor(255, 0, 0, 255);
-        }
-        else {
-          Font_SetColor(0, 255, 0, 255);
-        }
-        Font_SetSize(50);
-        Font_Print(8, 400, message_buffer);
-        Font_Draw_TVDRC();
-
-        uint32_t btns = wiiu_input_buttons_triggered();
-        if (btns & VPAD_BUTTON_A) {
-          message_buffer[0] = '\0';
-          state = STATE_START_STREAM;
-        } else if (btns & VPAD_BUTTON_B) {
-          message_buffer[0] = '\0';
-          state = STATE_PAIRING;
-        }
-        break;
-      }
-      case STATE_PAIRING: {
-        char pin[5];
-        sprintf(pin, "%d%d%d%d", (unsigned)random() % 10, (unsigned)random() % 10, (unsigned)random() % 10, (unsigned)random() % 10);
-        printf("Please enter the following PIN on the target PC: %s\n", pin);
-        Font_Clear();
-        Font_SetSize(50);
-        Font_SetColor(255, 255, 255, 255);
-        Font_Printf(8, 58, "Please enter the following PIN on the target PC:\n%s\n", pin);
-        Font_Draw_TVDRC();
-        gs_set_timeout(client, 60);
-        if (gs_pair(client, &server, &pin[0]) != GS_OK) {
-          fprintf(stderr, "Failed to pair to server: %s\n", gs_get_error_message());
-          sprintf(message_buffer, "Failed to pair to server:\n%s\n", gs_get_error_message());
-          is_error = 1;
-        } else {
-          printf("Succesfully paired\n");
-          sprintf(message_buffer, "Succesfully paired\n");
-          is_error = 0;
-        }
-        gs_set_timeout(client, 5);
-
-        // wrong state, make sure we reconnect first
-        if (server.currentGame != 0) {
-          state = STATE_DISCONNECTED;
-          break;
-        }
-
-        state = STATE_CONNECTED;
-        break;
-      }
-      case STATE_START_STREAM: {
-        Font_Clear();
-        Font_SetSize(50);
-        Font_SetColor(255, 255, 255, 255);
-
-        Font_Print(8, 58, "Starting stream...");
-        Font_Draw_TVDRC();
-
-        if (server.paired) {
-          // Wii U only supports H264
-          config.stream.supportedVideoFormats = VIDEO_FORMAT_H264;
-
-          if (stream(client, &server, &config) == 0) {
-            wiiu_proc_set_home_enabled(0);
-            start_input_thread();
-            state = STATE_STREAMING;
-            break;
-          }
-        }
-        else {
-          printf("You must pair with the PC first\n");
-          sprintf(message_buffer, "You must pair with the PC first\n");
-          is_error = 1;
-        }
-
-        state = STATE_CONNECTED;
-        break;
-      }
-      case STATE_STREAMING: {
-        wiiu_stream_draw();
-        break;
-      }
-      case STATE_STOP_STREAM: {
-        stop_input_thread();
-        LiStopConnection();
-        wiiu_stream_reset();
-
-        if (config.quitappafter) {
-          if (config.debug_level > 0)
-            printf("Sending app quit request ...\n");
-          gs_quit_app(client, &server);
-        }
-
-        wiiu_proc_set_home_enabled(1);
-        state = STATE_DISCONNECTED;
-        break;
-      }
-    }
-  }
-
-  Font_Deinit();
-
+  if (streaming)
+    stop_input_thread();
+  wiiu_backend_fini();
+  ui_app_fini(&app);
+  ui_canvas_fini();
+  wiiu_present_fini();
   wiiu_stream_fini();
-
   wiiu_net_shutdown();
-
   SDL_QuitSubSystem(SDL_INIT_AUDIO);
-
   WHBGfxShutdown();
-
   wiiu_proc_shutdown();
 
   return 0;

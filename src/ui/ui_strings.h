@@ -36,6 +36,8 @@ typedef enum { LANG_EN, LANG_PT, LANG_COUNT } ui_lang_t;
   X(STR_CONNECTING_BODY, "Looking for the PC on the network", "Procurando o PC na rede") \
   X(STR_CONNECT_FAILED, "Can't connect to %s. Check that the PC is on, Sunshine is running and both are on the same network.", \
     "Não foi possível conectar a %s. Confira se o PC está ligado, com o Sunshine aberto e na mesma rede.") \
+  X(STR_KEYS_BROKEN, "The keys on the SD card can't be used. Reset the pairing in the connection settings.", \
+    "Não foi possível usar as chaves do cartão SD. Refaça o pareamento nas configurações de conexão.") \
   X(STR_PAIR_TITLE, "Enter this PIN on the PC", "Digite este PIN no PC") \
   X(STR_PAIR_BODY, "In Sunshine, open the configuration page, go to the PIN tab and enter the number. This screen moves on once the PC accepts it.", \
     "No Sunshine, abra a página de configuração, entre na aba PIN e digite o número. A tela avança sozinha quando o PC aceitar.") \

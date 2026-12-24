@@ -4,38 +4,23 @@
 #define _GNU_SOURCE
 #endif
 
-#define VERSION_STRING "v1.6"
 #define MOONLIGHT_WIIU_PATH "/vol/external01/wiiu/apps/moonlight"
-
-enum {
-  STATE_INVALID,
-  STATE_DISCONNECTED,
-  STATE_CONNECTING,
-  STATE_CONNECTED,
-  STATE_PAIRING,
-  STATE_START_STREAM,
-  STATE_STOP_STREAM,
-  STATE_STREAMING,
-};
 
 #include <Limelight.h>
 #include <stdint.h>
 #include <stdbool.h>
-#include "font.h"
 #include "../config.h"
+#include "ui_app.h"
 
 #include <gx2/texture.h>
 
-extern int state;
-extern int is_error;
-extern char message_buffer[1024];
-
 #define FRAME_BUFFER 12
 
-void wiiu_stream_init(uint32_t width, uint32_t height);
+void wiiu_stream_init(void);
 // Forgets all queued frames, needed before every new stream
 void wiiu_stream_reset(void);
 void wiiu_stream_draw(void);
+void wiiu_stream_set_gamepad_video(bool enabled);
 void wiiu_stream_fini(void);
 void wiiu_setup_renderstate(void);
 
@@ -52,12 +37,21 @@ void add_frame(yuv_texture_t* msg);
 extern AUDIO_RENDERER_CALLBACKS audio_callbacks_wiiu;
 extern DECODER_RENDERER_CALLBACKS decoder_callbacks_wiiu;
 
+// present
+bool wiiu_present_init(void);
+void wiiu_present_fini(void);
+// Only uploads the image if it changed
+void wiiu_present(const uint8_t *rgba, bool changed);
+
 // input
 void wiiu_input_init(void);
 void wiiu_input_configure(const CONFIGURATION *config);
 void wiiu_input_update(void); // this is only relevant while streaming
 uint32_t wiiu_input_num_controllers(void);
-uint32_t wiiu_input_buttons_triggered(void); // only really used for the menu
+// Buttons and touches for the interface
+void wiiu_input_menu(ui_input_t *input);
+// Whether HOME was held long enough to end the stream
+bool wiiu_input_stop_requested(void);
 void start_input_thread(void);
 void stop_input_thread(void);
 

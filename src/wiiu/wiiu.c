@@ -27,10 +27,12 @@ static float* drcAttribs;
 static float tvScreenSize[2];
 static float drcScreenSize[2];
 
+static bool gamepadVideo = true;
+
 static OSFastMutex queueMutex;
 static frame_queue_t queue;
 
-void wiiu_stream_init(uint32_t width, uint32_t height)
+void wiiu_stream_init(void)
 {
   OSFastMutex_Init(&queueMutex, "");
   frame_queue_reset(&queue);
@@ -118,23 +120,30 @@ void wiiu_stream_draw(void)
     WHBGfxBeginRenderDRC();
     WHBGfxClearColor(0.0f, 0.0f, 0.0f, 1.0f);
 
-    GX2SetPixelTexture(&tex->yTex, 0);
-    GX2SetPixelTexture(&tex->uvTex, 1);
-    GX2SetPixelSampler(&screenSamp, 0);
-    GX2SetPixelSampler(&screenSamp, 1);
+    if (gamepadVideo) {
+      GX2SetPixelTexture(&tex->yTex, 0);
+      GX2SetPixelTexture(&tex->uvTex, 1);
+      GX2SetPixelSampler(&screenSamp, 0);
+      GX2SetPixelSampler(&screenSamp, 1);
 
-    GX2SetFetchShader(&shaderGroup.fetchShader);
-    GX2SetVertexShader(shaderGroup.vertexShader);
-    GX2SetPixelShader(shaderGroup.pixelShader);
+      GX2SetFetchShader(&shaderGroup.fetchShader);
+      GX2SetVertexShader(shaderGroup.vertexShader);
+      GX2SetPixelShader(shaderGroup.pixelShader);
 
-    GX2SetVertexUniformReg(0, 2, drcScreenSize);
-    GX2SetAttribBuffer(0, ATTRIB_SIZE, ATTRIB_STRIDE, drcAttribs);
-    GX2DrawEx(GX2_PRIMITIVE_MODE_QUADS, 4, 0, 1);
-    
+      GX2SetVertexUniformReg(0, 2, drcScreenSize);
+      GX2SetAttribBuffer(0, ATTRIB_SIZE, ATTRIB_STRIDE, drcAttribs);
+      GX2DrawEx(GX2_PRIMITIVE_MODE_QUADS, 4, 0, 1);
+    }
+
     WHBGfxFinishRenderDRC();
 
     WHBGfxFinishRender();
   }
+}
+
+void wiiu_stream_set_gamepad_video(bool enabled)
+{
+  gamepadVideo = enabled;
 }
 
 void wiiu_stream_fini(void)

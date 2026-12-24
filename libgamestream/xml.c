@@ -100,9 +100,27 @@ int xml_applist(char *data, size_t len, PAPP_LIST *app_list) {
     if (query.memory != NULL) {
         free(query.memory);
     }
-    *app_list = (PAPP_LIST) query.data;
+
+    // The parser adds every app to the front
+    PAPP_LIST list = NULL;
+    for (PAPP_LIST app = query.data; app != NULL;) {
+        PAPP_LIST next = app->next;
+        app->next = list;
+        list = app;
+        app = next;
+    }
+    *app_list = list;
 
     return GS_OK;
+}
+
+void xml_applist_free(PAPP_LIST app_list) {
+    while (app_list != NULL) {
+        PAPP_LIST next = app_list->next;
+        free(app_list->name);
+        free(app_list);
+        app_list = next;
+    }
 }
 
 int xml_modelist(char *data, size_t len, PDISPLAY_MODE *mode_list) {
@@ -175,7 +193,7 @@ void start_applist_element(void *userData, const char *name, const char **atts) 
         app->next = (PAPP_LIST) search->data;
         search->data = app;
     } else if (strcmp("ID", name) == 0 || strcmp("AppTitle", name) == 0 || strcmp("IsHdrSupported", name) == 0) {
-        search->memory = malloc(1);
+        search->memory = calloc(1, 1);
         search->size = 0;
         search->start = 1;
     }
@@ -195,6 +213,7 @@ void end_applist_element(void *userData, const char *name) {
             search->memory = NULL;
         } else if (strcmp("AppTitle", name) == 0) {
             list->name = search->memory;
+            search->memory = NULL;
         } else if (strcmp("IsHdrSupported", name) == 0) {
             list->hdr = (int) strtol(search->memory, NULL, 10);
             free(search->memory);
@@ -214,7 +233,7 @@ void start_mode_element(void *userData, const char *name, const char **atts) {
         }
     } else if (search->data != NULL &&
                (strcmp("Height", name) == 0 || strcmp("Width", name) == 0 || strcmp("RefreshRate", name) == 0)) {
-        search->memory = malloc(1);
+        search->memory = calloc(1, 1);
         search->size = 0;
         search->start = 1;
     }

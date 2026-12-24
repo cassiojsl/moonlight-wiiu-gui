@@ -1,5 +1,6 @@
 #include "../config.h"
 #include "wiiu.h"
+#include "input_logic.h"
 
 #include <malloc.h>
 
@@ -15,6 +16,14 @@
 static bool disable_gamepad = false;
 static bool swap_buttons = false;
 static mouse_modes mouse_mode = MOUSE_MODE_RELATIVE;
+static int touch_sensitivity = 100;
+static bool view_only = false;
+
+static int move_rest_x = 0;
+static int move_rest_y = 0;
+
+// The input is read inside of an alarm, where nothing is allowed to wait
+static volatile bool stop_requested = false;
 
 static char lastTouched = 0;
 static char touched = 0;
@@ -71,6 +80,8 @@ void handleTouch(VPADTouchData touch) {
       touchDownMillis = millis();
       last_x = touch.x;
       last_y = touch.y;
+      move_rest_x = 0;
+      move_rest_y = 0;
 
       lastTouched++;
       return; // We can't do much until we wait for a few hundred milliseconds
@@ -88,8 +99,10 @@ void handleTouch(VPADTouchData touch) {
     if (touch.touched) {
       // Holding & dragging screen, not just tapping
       if (millis() - touchDownMillis > TAP_MILLIS || touchDownMillis == 0) {
-        if (touch.x != last_x || touch.y != last_y) // Don't send extra data if we don't need to
-          LiSendMouseMoveEvent(touch.x - last_x, touch.y - last_y);
+        int move_x = scale_movement(touch.x - last_x, touch_sensitivity, &move_rest_x);
+        int move_y = scale_movement(touch.y - last_y, touch_sensitivity, &move_rest_y);
+        if (move_x != 0 || move_y != 0) // Don't send extra data if we don't need to
+          LiSendMouseMoveEvent(move_x, move_y);
         last_x = touch.x;
         last_y = touch.y;
       } else {
@@ -112,6 +125,8 @@ void wiiu_input_configure(const CONFIGURATION *config)
   disable_gamepad = config->disable_gamepad;
   swap_buttons = config->swap_buttons;
   mouse_mode = config->mouse_mode;
+  touch_sensitivity = config->touch_sensitivity;
+  view_only = config->viewonly;
 }
 
 void wiiu_input_init(void)
@@ -122,6 +137,7 @@ void wiiu_input_init(void)
 
 void wiiu_input_update(void) {
   static uint64_t home_pressed[4] = {0};
+  static uint64_t gamepad_home_pressed = 0;
 
   short controllerNumber = 0;
   short gamepad_mask = 0;
@@ -132,7 +148,16 @@ void wiiu_input_update(void) {
   VPADStatus vpad;
   VPADReadError err;
   VPADRead(VPAD_CHAN_0, &vpad, 1, &err);
-  if (err == VPAD_READ_SUCCESS && !disable_gamepad) {
+  if (err == VPAD_READ_SUCCESS) {
+    // This has to work even if the GamePad isn't used as a controller
+    if (vpad.trigger & VPAD_BUTTON_HOME) gamepad_home_pressed = millis();
+
+    if (vpad.hold & VPAD_BUTTON_HOME && millis() - gamepad_home_pressed > 3000) {
+      stop_requested = true;
+      return;
+    }
+  }
+  if (err == VPAD_READ_SUCCESS && !disable_gamepad && !view_only) {
     uint32_t btns = vpad.hold;
     short buttonFlags = 0;
 #define CHECKBTN(v, f) if (btns & v) buttonFlags |= f;
@@ -160,14 +185,6 @@ void wiiu_input_update(void) {
     CHECKBTN(VPAD_BUTTON_MINUS,   BACK_FLAG);
     CHECKBTN(VPAD_BUTTON_HOME,    SPECIAL_FLAG);
 #undef CHECKBTN
-
-    // If the button was just pressed, reset to current time
-    if (vpad.trigger & VPAD_BUTTON_HOME) home_pressed[controllerNumber] = millis();
-
-    if (btns & VPAD_BUTTON_HOME && millis() - home_pressed[controllerNumber] > 3000) {
-      state = STATE_STOP_STREAM;
-      return;
-    }
 
     LiSendMultiControllerEvent(controllerNumber++, gamepad_mask, buttonFlags,
       (vpad.hold & VPAD_BUTTON_ZL) ? 0xFF : 0,
@@ -219,8 +236,13 @@ void wiiu_input_update(void) {
           home_pressed[controllerNumber] = millis();
 
         if (btns & WPAD_PRO_BUTTON_HOME && millis() - home_pressed[controllerNumber] > 3000) {
-          state = STATE_STOP_STREAM;
+          stop_requested = true;
           return;
+        }
+
+        if (view_only) {
+          controllerNumber++;
+          continue;
         }
 
         LiSendMultiControllerEvent(controllerNumber++, gamepad_mask, buttonFlags,
@@ -264,8 +286,13 @@ void wiiu_input_update(void) {
           home_pressed[controllerNumber] = millis();
 
         if (btns & WPAD_CLASSIC_BUTTON_HOME && millis() - home_pressed[controllerNumber] > 3000) {
-          state = STATE_STOP_STREAM;
+          stop_requested = true;
           return;
+        }
+
+        if (view_only) {
+          controllerNumber++;
+          continue;
         }
 
         LiSendMultiControllerEvent(controllerNumber++, gamepad_mask, buttonFlags,
@@ -298,69 +325,113 @@ uint32_t wiiu_input_num_controllers(void)
   return numControllers;
 }
 
-uint32_t wiiu_input_buttons_triggered(void)
-{
-  uint32_t btns = 0;
+#define MENU_SAMPLES 16
+#define STICK_THRESHOLD 0.6f
+// The position isn't reliable right after the screen is touched
+#define TOUCH_SAMPLES 3
 
-  VPADStatus vpad;
-  VPADReadError vpad_err;
-  VPADRead(VPAD_CHAN_0, &vpad, 1, &vpad_err);
-  if (vpad_err == VPAD_READ_SUCCESS) {
-    btns |= vpad.trigger;
+static uint32_t stick_direction(float x, float y)
+{
+  float abs_x = x < 0 ? -x : x;
+  float abs_y = y < 0 ? -y : y;
+  if (abs_x < STICK_THRESHOLD && abs_y < STICK_THRESHOLD)
+    return 0;
+  if (abs_x > abs_y)
+    return x > 0 ? UI_RIGHT : UI_LEFT;
+  return y > 0 ? UI_UP : UI_DOWN;
+}
+
+typedef struct {
+  uint32_t button;
+  uint32_t action;
+} button_map_t;
+
+#define BUTTON_MAP(name, prefix, l, r) \
+  static const button_map_t name[] = { \
+    {prefix##_BUTTON_A, UI_A}, {prefix##_BUTTON_B, UI_B}, {prefix##_BUTTON_X, UI_X}, {prefix##_BUTTON_Y, UI_Y}, \
+    {prefix##_BUTTON_UP, UI_UP}, {prefix##_BUTTON_DOWN, UI_DOWN}, \
+    {prefix##_BUTTON_LEFT, UI_LEFT}, {prefix##_BUTTON_RIGHT, UI_RIGHT}, \
+    {l, UI_L}, {r, UI_R}, {prefix##_BUTTON_PLUS, UI_PLUS}, {prefix##_BUTTON_MINUS, UI_MINUS}, \
   }
 
-  KPADStatus kpad_data = {0};
-	int32_t kpad_err = -1;
-	for (int i = 0; i < 4; i++) {
-		KPADReadEx((KPADChan) i, &kpad_data, 1, &kpad_err);
-		if (kpad_err == KPAD_ERROR_OK) {
-      if (kpad_data.extensionType == WPAD_EXT_PRO_CONTROLLER) {
-#define MAPBTNS(b, v) if (kpad_data.pro.trigger & b) btns |= v;
-        MAPBTNS(WPAD_PRO_BUTTON_UP,       VPAD_BUTTON_UP);
-        MAPBTNS(WPAD_PRO_BUTTON_LEFT,     VPAD_BUTTON_LEFT);
-        MAPBTNS(WPAD_PRO_TRIGGER_ZR,      VPAD_BUTTON_ZR);
-        MAPBTNS(WPAD_PRO_BUTTON_X,        VPAD_BUTTON_X);
-        MAPBTNS(WPAD_PRO_BUTTON_A,        VPAD_BUTTON_A);
-        MAPBTNS(WPAD_PRO_BUTTON_Y,        VPAD_BUTTON_Y);
-        MAPBTNS(WPAD_PRO_BUTTON_B,        VPAD_BUTTON_B);
-        MAPBTNS(WPAD_PRO_TRIGGER_ZL,      VPAD_BUTTON_ZL);
-        MAPBTNS(WPAD_PRO_TRIGGER_R,       VPAD_BUTTON_R);
-        MAPBTNS(WPAD_PRO_BUTTON_PLUS,     VPAD_BUTTON_PLUS);
-        MAPBTNS(WPAD_PRO_BUTTON_HOME,     VPAD_BUTTON_HOME);
-        MAPBTNS(WPAD_PRO_BUTTON_MINUS,    VPAD_BUTTON_MINUS);
-        MAPBTNS(WPAD_PRO_TRIGGER_L,       VPAD_BUTTON_L);
-        MAPBTNS(WPAD_PRO_BUTTON_DOWN,     VPAD_BUTTON_DOWN);
-        MAPBTNS(WPAD_PRO_BUTTON_RIGHT,    VPAD_BUTTON_RIGHT);
-        MAPBTNS(WPAD_PRO_BUTTON_STICK_R,  VPAD_BUTTON_STICK_R);
-        MAPBTNS(WPAD_PRO_BUTTON_STICK_L,  VPAD_BUTTON_STICK_L);
-#undef MAPBTNS
-      }
-      else if (kpad_data.extensionType == WPAD_EXT_CLASSIC || kpad_data.extensionType == WPAD_EXT_MPLUS_CLASSIC) {
-#define MAPBTNS(b, v) if (kpad_data.classic.trigger & b) btns |= v;
-        MAPBTNS(WPAD_CLASSIC_BUTTON_UP,     VPAD_BUTTON_UP);
-        MAPBTNS(WPAD_CLASSIC_BUTTON_LEFT,   VPAD_BUTTON_LEFT);
-        MAPBTNS(WPAD_CLASSIC_BUTTON_ZR,     VPAD_BUTTON_ZR);
-        MAPBTNS(WPAD_CLASSIC_BUTTON_X,      VPAD_BUTTON_X);
-        MAPBTNS(WPAD_CLASSIC_BUTTON_A,      VPAD_BUTTON_A);
-        MAPBTNS(WPAD_CLASSIC_BUTTON_Y,      VPAD_BUTTON_Y);
-        MAPBTNS(WPAD_CLASSIC_BUTTON_B,      VPAD_BUTTON_B);
-        MAPBTNS(WPAD_CLASSIC_BUTTON_ZL,     VPAD_BUTTON_ZL);
-        MAPBTNS(WPAD_CLASSIC_BUTTON_R,      VPAD_BUTTON_R);
-        MAPBTNS(WPAD_CLASSIC_BUTTON_PLUS,   VPAD_BUTTON_PLUS);
-        MAPBTNS(WPAD_CLASSIC_BUTTON_HOME,   VPAD_BUTTON_HOME);
-        MAPBTNS(WPAD_CLASSIC_BUTTON_MINUS,  VPAD_BUTTON_MINUS);
-        MAPBTNS(WPAD_CLASSIC_BUTTON_L,      VPAD_BUTTON_L);
-        MAPBTNS(WPAD_CLASSIC_BUTTON_DOWN,   VPAD_BUTTON_DOWN);
-        MAPBTNS(WPAD_CLASSIC_BUTTON_RIGHT,  VPAD_BUTTON_RIGHT);
-#undef MAPBTNS
-      }
-      else {
-        // meh we can't really map a wiimote to gamepad
+BUTTON_MAP(vpad_map, VPAD, VPAD_BUTTON_L, VPAD_BUTTON_R);
+BUTTON_MAP(pro_map, WPAD_PRO, WPAD_PRO_TRIGGER_L, WPAD_PRO_TRIGGER_R);
+BUTTON_MAP(classic_map, WPAD_CLASSIC, WPAD_CLASSIC_BUTTON_L, WPAD_CLASSIC_BUTTON_R);
+
+static uint32_t map_buttons(const button_map_t map[12], uint32_t buttons)
+{
+  uint32_t actions = 0;
+  for (int i = 0; i < 12; i++) {
+    if (buttons & map[i].button)
+      actions |= map[i].action;
+  }
+  return actions;
+}
+
+void wiiu_input_menu(ui_input_t *input)
+{
+  static menu_repeat_t repeat;
+  static uint32_t vpad_held, kpad_held[4];
+  static int touch_count;
+
+  uint32_t triggered = 0;
+  input->tapped = false;
+
+  // Drawing takes longer than one sample, so look at all of them to not miss anything
+  VPADStatus vpad[MENU_SAMPLES];
+  VPADReadError err;
+  int count = VPADRead(VPAD_CHAN_0, vpad, MENU_SAMPLES, &err);
+  if (err == VPAD_READ_SUCCESS && count > 0) {
+    for (int i = count - 1; i >= 0; i--) { // the newest one is the first
+      triggered |= map_buttons(vpad_map, vpad[i].trigger);
+
+      if (!vpad[i].tpNormal.touched) {
+        touch_count = 0;
+      } else if (touch_count < TOUCH_SAMPLES && ++touch_count == TOUCH_SAMPLES) {
+        VPADTouchData touch;
+        VPADGetTPCalibratedPoint(VPAD_CHAN_0, &touch, &vpad[i].tpNormal);
+        input->tapped = true;
+        input->x = touch.x;
+        input->y = touch.y;
       }
     }
+    vpad_held = map_buttons(vpad_map, vpad[0].hold) | stick_direction(vpad[0].leftStick.x, vpad[0].leftStick.y);
+  } else if (err != VPAD_READ_NO_SAMPLES) {
+    vpad_held = 0;
+    touch_count = 0;
   }
 
-  return btns;
+  uint32_t held = vpad_held;
+  for (int chan = 0; chan < 4; chan++) {
+    KPADStatus kpad[MENU_SAMPLES];
+    int32_t kpad_err = -1;
+    count = KPADReadEx((KPADChan) chan, kpad, MENU_SAMPLES, &kpad_err);
+    if (kpad_err == KPAD_ERROR_OK && count > 0) {
+      const KPADStatus *newest = &kpad[0];
+      kpad_held[chan] = 0;
+      if (newest->extensionType == WPAD_EXT_PRO_CONTROLLER) {
+        for (int i = 0; i < count; i++)
+          triggered |= map_buttons(pro_map, kpad[i].pro.trigger);
+        kpad_held[chan] = map_buttons(pro_map, newest->pro.hold) |
+                          stick_direction(newest->pro.leftStick.x, newest->pro.leftStick.y);
+      } else if (newest->extensionType == WPAD_EXT_CLASSIC || newest->extensionType == WPAD_EXT_MPLUS_CLASSIC) {
+        for (int i = 0; i < count; i++)
+          triggered |= map_buttons(classic_map, kpad[i].classic.trigger);
+        kpad_held[chan] = map_buttons(classic_map, newest->classic.hold) |
+                          stick_direction(newest->classic.leftStick.x, newest->classic.leftStick.y);
+      }
+    } else if (kpad_err != KPAD_ERROR_NO_SAMPLES) {
+      kpad_held[chan] = 0;
+    }
+    held |= kpad_held[chan];
+  }
+
+  input->pressed = menu_repeat(&repeat, held, triggered, UI_UP | UI_DOWN | UI_LEFT | UI_RIGHT, millis());
+}
+
+bool wiiu_input_stop_requested(void)
+{
+  return stop_requested;
 }
 
 static void alarm_callback(OSAlarm* alarm, OSContext* ctx)
@@ -402,6 +473,7 @@ void start_input_thread(void)
   }
 
   thread_running = 1;
+  stop_requested = false;
 
   OSSetThreadName(&inputThread, "PadInput");
   OSSetThreadDeallocator(&inputThread, thread_deallocator);

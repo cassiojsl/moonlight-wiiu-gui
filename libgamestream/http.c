@@ -34,7 +34,12 @@
 
 struct HTTP_T {
     CURL *curl;
+    volatile bool cancelled;
 };
+
+static int progress_fn(void *userp, curl_off_t dltotal, curl_off_t dlnow, curl_off_t ultotal, curl_off_t ulnow) {
+    return ((HTTP *) userp)->cancelled ? 1 : 0;
+}
 
 static size_t write_fn(void *contents, size_t size, size_t nmemb, void *userp) {
     size_t realsize = size * nmemb;
@@ -77,6 +82,10 @@ HTTP *http_create(const char *keydir) {
     struct HTTP_T *http = malloc(sizeof(struct HTTP_T));
     assert(http != NULL);
     http->curl = curl;
+    http->cancelled = false;
+    curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, progress_fn);
+    curl_easy_setopt(curl, CURLOPT_XFERINFODATA, http);
+    curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);
     return http;
 }
 
@@ -89,6 +98,9 @@ int http_request(HTTP *http, char *url, HTTP_DATA *data) {
         data->memory = allocated;
         data->memory[0] = 0;
         data->size = 0;
+    }
+    if (http->cancelled) {
+        return gs_set_error(GS_IO_ERROR, "Cancelled");
     }
     CURL *curl = http->curl;
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, data);
@@ -120,6 +132,10 @@ void http_destroy(HTTP *http) {
 void http_set_timeout(HTTP *http, int timeout) {
     assert(http != NULL);
     curl_easy_setopt(http->curl, CURLOPT_TIMEOUT, timeout);
+}
+
+void http_set_cancelled(HTTP *http, bool cancelled) {
+    http->cancelled = cancelled;
 }
 
 HTTP_DATA *http_data_alloc() {

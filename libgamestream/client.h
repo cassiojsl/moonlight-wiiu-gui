@@ -39,6 +39,7 @@ typedef struct _SERVER_DATA {
     bool unsupported;
     bool isGfe;
     int currentGame;
+    uint16_t port; // HTTP, HTTPS is five below
     int serverMajorVersion;
     const char *gsVersion;
     PDISPLAY_MODE modes;
@@ -55,7 +56,13 @@ void gs_destroy(GS_CLIENT hnd);
 
 void gs_set_timeout(GS_CLIENT hnd, int timeout_secs);
 
-int gs_get_status(GS_CLIENT hnd, PSERVER_DATA server, const char *address, bool unsupported);
+// The server has to be zeroed before its first use. The address isn't copied.
+int gs_get_status(GS_CLIENT hnd, PSERVER_DATA server, const char *address, uint16_t port, bool unsupported);
+
+void gs_free_status(PSERVER_DATA server);
+
+// Aborts the running request and all following ones until it is set to false. Can be called from any thread.
+void gs_set_cancelled(GS_CLIENT hnd, bool cancelled);
 
 int gs_start_app(GS_CLIENT hnd, PSERVER_DATA server, PSTREAM_CONFIGURATION config, int appId, bool is_gfe, bool sops,
                  bool localaudio, int gamepad_mask);
@@ -69,3 +76,6 @@ int gs_pair(GS_CLIENT hnd, PSERVER_DATA server, const char *pin);
 int gs_quit_app(GS_CLIENT hnd, PSERVER_DATA server);
 
 int gs_download_cover(GS_CLIENT hnd, const SERVER_DATA *server, int appId, const char *path);
+
+// The caller frees the PNG file
+int gs_get_cover(GS_CLIENT hnd, const SERVER_DATA *server, int appId, void **data, size_t *size);

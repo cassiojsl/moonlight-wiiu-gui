@@ -1,6 +1,7 @@
 #include "ui_screens.h"
 #include "ui_settings.h"
 #include "conf_store.h"
+#include "version.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -420,6 +421,7 @@ static void draw_starting(ui_app_t *app)
 static void draw_settings(ui_app_t *app)
 {
   header(ui_str(STR_SETTINGS));
+  text_right(RIGHT, 64, 24, DIM, 300, "Moonlight " VERSION_STRING);
   footer();
 
   for (int i = 0; i < SEC_COUNT; i++) {

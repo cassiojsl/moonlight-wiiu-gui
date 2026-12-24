@@ -59,10 +59,35 @@
 #include "set_error.h"
 #include "conf.h"
 
-static bool construct_url(GS_CLIENT, char *url, size_t ulen, bool secure, const char *address, const char *action,
+static bool construct_url(GS_CLIENT, char *url, size_t ulen, bool secure, const SERVER_DATA *server, const char *action,
                           const char *fmt, ...);
 
 static bool append_param(char *url, size_t ulen, const char *param, const char *value_fmt, ...);
+
+void gs_free_status(PSERVER_DATA server) {
+    free((void *) server->uuid);
+    free((void *) server->mac);
+    free((void *) server->hostname);
+    free((void *) server->gpuType);
+    free((void *) server->gsVersion);
+    free((void *) server->serverInfo.serverInfoAppVersion);
+    free((void *) server->serverInfo.serverInfoGfeVersion);
+    free((void *) server->serverInfo.rtspSessionUrl);
+    while (server->modes != NULL) {
+        PDISPLAY_MODE next = server->modes->next;
+        free(server->modes);
+        server->modes = next;
+    }
+    memset(server, 0, sizeof(*server));
+}
+
+static void prepare_status(PSERVER_DATA server, const char *address, uint16_t port, bool unsupported) {
+    gs_free_status(server);
+    LiInitializeServerInformation(&server->serverInfo);
+    server->serverInfo.address = address;
+    server->port = port;
+    server->unsupported = unsupported;
+}
 
 static int load_server_status(GS_CLIENT hnd, PSERVER_DATA server) {
     int ret;
@@ -77,12 +102,14 @@ static int load_server_status(GS_CLIENT hnd, PSERVER_DATA server) {
         char *serverCodecModeSupportText = NULL;
 
         ret = GS_INVALID;
+        // Forget what the first attempt left behind
+        prepare_status(server, server->serverInfo.address, server->port, server->unsupported);
 
         // Modern GFE versions don't allow serverinfo to be fetched over HTTPS if the client
         // is not already paired. Since we can't pair without knowing the server version, we
         // make another request over HTTP if the HTTPS request fails. We can't just use HTTP
         // for everything because it doesn't accurately tell us if we're paired.
-        construct_url(hnd, url, sizeof(url), i == 0, server->serverInfo.address, "serverinfo", NULL);
+        construct_url(hnd, url, sizeof(url), i == 0, server, "serverinfo", NULL);
 
         HTTP_DATA *data = http_data_alloc();
         if (data == NULL) {
@@ -249,7 +276,7 @@ int gs_unpair(GS_CLIENT hnd, PSERVER_DATA server) {
         return GS_OUT_OF_MEMORY;
     }
 
-    construct_url(hnd, url, sizeof(url), false, server->serverInfo.address, "unpair", NULL);
+    construct_url(hnd, url, sizeof(url), false, server, "unpair", NULL);
     ret = http_request(hnd->http, url, data);
     if (ret != GS_OK) {
         goto cleanup;
@@ -342,7 +369,7 @@ int gs_pair(GS_CLIENT hnd, PSERVER_DATA server, const char *pin) {
 
     // Send the salt and get the server cert. This doesn't have a read timeout
     // because the user must enter the PIN before the server responds
-    construct_url(hnd, url, sizeof(url), false, server->serverInfo.address, "pair",
+    construct_url(hnd, url, sizeof(url), false, server, "pair",
                   "devicename=roth&updateState=1&phrase=getservercert&salt=%s&clientcert=%s", salt_hex, hnd->cert_hex);
     data = http_data_alloc();
 
@@ -360,7 +387,7 @@ int gs_pair(GS_CLIENT hnd, PSERVER_DATA server, const char *pin) {
     }
 
     if (strcmp(result, "1") != 0) {
-        gs_set_error(GS_FAILED, "Pairing was declined.");
+        ret = gs_set_error(GS_FAILED, "Pairing was declined.");
         goto cleanup;
     }
 
@@ -375,7 +402,7 @@ int gs_pair(GS_CLIENT hnd, PSERVER_DATA server, const char *pin) {
     }
 
     if (strlen(result) / 2 > 8191) {
-        gs_set_error(GS_FAILED, "Server certificate too big");
+        ret = gs_set_error(GS_FAILED, "Server certificate too big");
         goto cleanup;
     }
 
@@ -409,7 +436,7 @@ int gs_pair(GS_CLIENT hnd, PSERVER_DATA server, const char *pin) {
     bytes_to_hex(encrypted_challenge, encrypted_challenge_hex, 16);
 
     // Send the encrypted challenge to the server
-    construct_url(hnd, url, sizeof(url), false, server->serverInfo.address, "pair",
+    construct_url(hnd, url, sizeof(url), false, server, "pair",
                   "devicename=roth&updateState=1&clientchallenge=%s", encrypted_challenge_hex);
     if ((ret = http_request(hnd->http, url, data)) != GS_OK) {
         goto cleanup;
@@ -471,7 +498,7 @@ int gs_pair(GS_CLIENT hnd, PSERVER_DATA server, const char *pin) {
     char challenge_response_hex[65];
     bytes_to_hex(challenge_response_encrypted, challenge_response_hex, 32);
 
-    construct_url(hnd, url, sizeof(url), false, server->serverInfo.address, "pair",
+    construct_url(hnd, url, sizeof(url), false, server, "pair",
                   "devicename=rothupdateState=1&serverchallengeresp=%s", challenge_response_hex);
     if ((ret = http_request(hnd->http, url, data)) != GS_OK) {
         goto cleanup;
@@ -541,7 +568,7 @@ int gs_pair(GS_CLIENT hnd, PSERVER_DATA server, const char *pin) {
     char client_pairing_secret_hex[sizeof(client_pairing_secret) * 2 + 1];
     bytes_to_hex((unsigned char *) &client_pairing_secret, client_pairing_secret_hex, sizeof(client_pairing_secret));
 
-    construct_url(hnd, url, sizeof(url), false, server->serverInfo.address, "pair",
+    construct_url(hnd, url, sizeof(url), false, server, "pair",
                   "devicename=roth&updateState=1&clientpairingsecret=%s", client_pairing_secret_hex);
     if ((ret = http_request(hnd->http, url, data)) != GS_OK) {
         goto cleanup;
@@ -562,7 +589,7 @@ int gs_pair(GS_CLIENT hnd, PSERVER_DATA server, const char *pin) {
     }
 
     // Do the initial challenge (seems neccessary for us to show as paired)
-    construct_url(hnd, url, sizeof(url), true, server->serverInfo.address, "pair",
+    construct_url(hnd, url, sizeof(url), true, server, "pair",
                   "devicename=roth&updateState=1&phrase=pairchallenge");
     if ((ret = http_request(hnd->http, url, data)) != GS_OK) {
         goto cleanup;
@@ -614,7 +641,7 @@ int gs_applist(GS_CLIENT hnd, const SERVER_DATA *server, PAPP_LIST *list) {
         return gs_set_error(GS_OUT_OF_MEMORY, "Out of memory");
     }
 
-    construct_url(hnd, url, sizeof(url), true, server->serverInfo.address, "applist", NULL);
+    construct_url(hnd, url, sizeof(url), true, server, "applist", NULL);
     if (http_request(hnd->http, url, data) != GS_OK) {
         ret = gs_set_error(GS_IO_ERROR, "Failed to get apps list");
     } else if (xml_status(data->memory, data->size) == GS_ERROR) {
@@ -691,7 +718,7 @@ int gs_start_app(GS_CLIENT hnd, PSERVER_DATA server, STREAM_CONFIGURATION *confi
 
     int surround_info = SURROUNDAUDIOINFO_FROM_AUDIO_CONFIGURATION(config->audioConfiguration);
     const char *action = resume ? "launch" : "resume";
-    construct_url(hnd, url, sizeof(url), true, server->serverInfo.address, action, "appid=%d", appId);
+    construct_url(hnd, url, sizeof(url), true, server, action, "appid=%d", appId);
 
     append_param(url, sizeof(url), "mode", "%dx%dx%d", config->width, config->height, fps);
     append_param(url, sizeof(url), "additionalStates", "1");
@@ -759,7 +786,7 @@ int gs_quit_app(GS_CLIENT hnd, PSERVER_DATA server) {
         return gs_set_error(GS_OUT_OF_MEMORY, "Out of memory");
     }
 
-    construct_url(hnd, url, sizeof(url), true, server->serverInfo.address, "cancel", NULL);
+    construct_url(hnd, url, sizeof(url), true, server, "cancel", NULL);
     if ((ret = http_request(hnd->http, url, data)) != GS_OK) {
         goto cleanup;
     }
@@ -797,7 +824,7 @@ int gs_download_cover(GS_CLIENT hnd, const SERVER_DATA *server, int appid, const
         return GS_OUT_OF_MEMORY;
     }
 
-    construct_url(hnd, url, sizeof(url), true, server->serverInfo.address, "appasset",
+    construct_url(hnd, url, sizeof(url), true, server, "appasset",
                   "appid=%d&AssetType=2&AssetIdx=0", appid);
     ret = http_request(hnd->http, url, data);
     if (ret != GS_OK) {
@@ -817,6 +844,28 @@ int gs_download_cover(GS_CLIENT hnd, const SERVER_DATA *server, int appid, const
     cleanup:
     http_data_free(data);
     return ret;
+}
+
+int gs_get_cover(GS_CLIENT hnd, const SERVER_DATA *server, int appid, void **cover, size_t *size) {
+    char url[4096];
+    HTTP_DATA *data = http_data_alloc();
+    if (data == NULL) {
+        return GS_OUT_OF_MEMORY;
+    }
+
+    construct_url(hnd, url, sizeof(url), true, server, "appasset", "appid=%d&AssetType=2&AssetIdx=0", appid);
+    int ret = http_request(hnd->http, url, data);
+    if (ret == GS_OK) {
+        *cover = data->memory;
+        *size = data->size;
+        data->memory = NULL;
+    }
+    http_data_free(data);
+    return ret;
+}
+
+void gs_set_cancelled(GS_CLIENT hnd, bool cancelled) {
+    http_set_cancelled(hnd->http, cancelled);
 }
 
 GS_CLIENT gs_new(const char *keydir) {
@@ -848,20 +897,20 @@ void gs_set_timeout(GS_CLIENT hnd, int timeout_secs) {
     http_set_timeout(hnd->http, timeout_secs);
 }
 
-int gs_get_status(GS_CLIENT hnd, PSERVER_DATA server, const char *address, bool unsupported) {
-    LiInitializeServerInformation(&server->serverInfo);
-    server->serverInfo.address = address;
-    server->unsupported = unsupported;
+int gs_get_status(GS_CLIENT hnd, PSERVER_DATA server, const char *address, uint16_t port,
+                  bool unsupported) {
+    prepare_status(server, address, port, unsupported);
     return load_server_status(hnd, server);
 }
 
-static bool construct_url(GS_CLIENT hnd, char *url, size_t ulen, bool secure, const char *address, const char *action,
+static bool construct_url(GS_CLIENT hnd, char *url, size_t ulen, bool secure, const SERVER_DATA *server, const char *action,
                           const char *fmt, ...) {
     uuidstr_t uuid;
     if (!uuidstr_random(&uuid)) {
         return false;
     }
-    int port = secure ? 47984 : 47989;
+    const char *address = server->serverInfo.address;
+    int port = secure ? server->port - 5 : server->port;
     char *const proto = secure ? "https" : "http";
     if (fmt) {
         char params[4096];

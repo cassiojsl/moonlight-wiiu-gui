@@ -19,6 +19,7 @@
 
 #pragma once
 
+#include <stdbool.h>
 #include <stddef.h>
 
 #define CERTIFICATE_FILE_NAME "client.pem"
@@ -38,6 +39,8 @@ int http_request(HTTP *http, char *url, HTTP_DATA * data);
 void http_destroy(HTTP *http);
 
 void http_set_timeout(HTTP *http, int timeout);
+
+void http_set_cancelled(HTTP *http, bool cancelled);
 
 HTTP_DATA * http_data_alloc();
 

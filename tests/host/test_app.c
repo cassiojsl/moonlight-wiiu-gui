@@ -124,6 +124,12 @@ static void test_reconnect_last(void) {
   CHECK_INT(app.selected_host, 2);
   CHECK_INT(app.host_status[2], HOST_OFFLINE);
   CHECK_INT(fake.probes, 3);
+
+  begin(1);
+  ui_app_init(&app, &config, &fake_backend);
+  send((ui_event_t){.type = EV_CONNECT_FAILED, .value = 1, .text = "Failed to parse certificate"});
+  CHECK_STR(app.notice, ui_str(STR_KEYS_BROKEN));
+  CHECK_INT(app.host_status[0], HOST_UNKNOWN);
 }
 
 static void test_probe_results(void) {

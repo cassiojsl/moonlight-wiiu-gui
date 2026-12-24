@@ -1,0 +1,59 @@
+#include "test.h"
+#include "input_logic.h"
+
+#define A 1
+#define DOWN 2
+
+static void test_press_once(void) {
+  menu_repeat_t state = {0};
+  CHECK_INT(menu_repeat(&state, A, A, DOWN, 1000), A);
+  CHECK_INT(menu_repeat(&state, A, 0, DOWN, 1016), 0);
+  CHECK_INT(menu_repeat(&state, A, 0, DOWN, 9000), 0);
+  CHECK_INT(menu_repeat(&state, 0, 0, DOWN, 9016), 0);
+  CHECK_INT(menu_repeat(&state, A, 0, DOWN, 9032), A); // a stick has no trigger
+}
+
+static void test_short_press(void) {
+  menu_repeat_t state = {0};
+  CHECK_INT(menu_repeat(&state, 0, A, DOWN, 1000), A);
+  CHECK_INT(menu_repeat(&state, 0, 0, DOWN, 1016), 0);
+}
+
+static void test_repeat(void) {
+  menu_repeat_t state = {0};
+  CHECK_INT(menu_repeat(&state, DOWN, DOWN, DOWN, 1000), DOWN);
+  CHECK_INT(menu_repeat(&state, DOWN, 0, DOWN, 1399), 0);
+  CHECK_INT(menu_repeat(&state, DOWN, 0, DOWN, 1400), DOWN);
+  CHECK_INT(menu_repeat(&state, DOWN, 0, DOWN, 1450), 0);
+  CHECK_INT(menu_repeat(&state, DOWN, 0, DOWN, 1500), DOWN);
+  // a pause doesn't cause a burst
+  CHECK_INT(menu_repeat(&state, DOWN, 0, DOWN, 5000), DOWN);
+  CHECK_INT(menu_repeat(&state, DOWN, 0, DOWN, 5016), 0);
+  // released
+  CHECK_INT(menu_repeat(&state, 0, 0, DOWN, 5100), 0);
+  CHECK_INT(menu_repeat(&state, DOWN, DOWN, DOWN, 5116), DOWN);
+  CHECK_INT(menu_repeat(&state, DOWN, 0, DOWN, 5500), 0);
+}
+
+static void test_scale(void) {
+  int rest = 0;
+  CHECK_INT(scale_movement(7, 100, &rest), 7);
+  CHECK_INT(scale_movement(-7, 300, &rest), -21);
+  CHECK_INT(rest, 0);
+  int sum = 0;
+  for (int i = 0; i < 40; i++)
+    sum += scale_movement(1, 25, &rest);
+  CHECK_INT(sum, 10);
+  sum = 0;
+  for (int i = 0; i < 40; i++)
+    sum += scale_movement(-1, 25, &rest);
+  CHECK_INT(sum, -10);
+}
+
+int main(void) {
+  RUN(test_press_once);
+  RUN(test_short_press);
+  RUN(test_repeat);
+  RUN(test_scale);
+  return 0;
+}

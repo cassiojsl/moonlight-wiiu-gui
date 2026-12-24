@@ -54,7 +54,7 @@ typedef struct {
 typedef enum {
   EV_PROBED,         // value: index, status
   EV_CONNECTED,      // status, text: name of the PC, current_game, apps
-  EV_CONNECT_FAILED, // text: details
+  EV_CONNECT_FAILED, // value: 1 if the keys of this console are the problem, text: details
   EV_PAIRED,
   EV_PAIR_FAILED,    // text: details
   EV_STAGE,          // value: finished slices, 0 to 8

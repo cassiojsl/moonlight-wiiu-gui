@@ -845,14 +845,18 @@ static void on_connected(ui_app_t *app, ui_event_t *event)
   }
 }
 
-static void on_connect_failed(ui_app_t *app)
+static void on_connect_failed(ui_app_t *app, bool keys_broken)
 {
   char text[sizeof(app->notice)];
   int host = app->host;
-  snprintf(text, sizeof(text), ui_str(STR_CONNECT_FAILED), ui_host_name(&app->config->hosts[host]));
+  if (keys_broken)
+    snprintf(text, sizeof(text), "%s", ui_str(STR_KEYS_BROKEN));
+  else
+    snprintf(text, sizeof(text), ui_str(STR_CONNECT_FAILED), ui_host_name(&app->config->hosts[host]));
   app->autostream_pending = false;
   open_hosts(app);
-  app->host_status[host] = HOST_OFFLINE;
+  if (!keys_broken)
+    app->host_status[host] = HOST_OFFLINE;
   ui_app_set_notice(app, true, text);
 }
 
@@ -887,7 +891,7 @@ static void handle_event(ui_app_t *app, ui_event_t *event)
     on_connected(app, event);
     break;
   case EV_CONNECT_FAILED:
-    on_connect_failed(app);
+    on_connect_failed(app, event->value == 1);
     break;
   case EV_PAIRED:
     connect_host(app, app->host);

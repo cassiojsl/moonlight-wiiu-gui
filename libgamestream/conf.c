@@ -63,7 +63,7 @@ int gs_conf_init(const char *keydir) {
     if (mkdirtree(keydir) != 0) {
 #else
     // the above will fail on the Wii U due to the /vol/external01
-    if (MKDIR(keydir) != 0) {
+    if (MKDIR(keydir) != 0 && errno != EEXIST) {
 #endif
         return gs_set_error(GS_IO_ERROR, "Failed to create config directory %s: %s", keydir, strerror(errno));
     }

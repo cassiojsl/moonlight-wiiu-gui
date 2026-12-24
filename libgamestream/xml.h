@@ -39,7 +39,10 @@ int xml_search(char *data, size_t len, const char *node, char **result);
 
 int xml_search_ex(char *data, size_t len, const char *node, bool required, char **result);
 
+// In the order of the host
 int xml_applist(char *data, size_t len, PAPP_LIST *app_list);
+
+void xml_applist_free(PAPP_LIST app_list);
 
 int xml_modelist(char *data, size_t len, PDISPLAY_MODE *mode_list);
 
