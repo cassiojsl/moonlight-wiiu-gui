@@ -155,15 +155,17 @@ static void run(void) {
     wiiu_stream_set_gamepad_video(config.gamepad_video);
 
     OSTime now = OSGetTime();
-    bool moving = ui_app_tick(&app, (unsigned) OSTicksToMilliseconds(now - last_tick)) && app.screen == SCR_HOME;
+    ui_app_tick(&app, OSTicksToMicroseconds(now - last_tick) / 1000.0f);
     last_tick = now;
-    bool changed = ui_app_take_dirty(&app);
-    if (changed)
+    int changed_from = UI_H;
+    if (ui_app_take_dirty(&app)) {
       ui_draw(&app);
-    else if (moving)
-      ui_draw_moving(&app);
-    changed |= moving;
-    wiiu_present(ui_canvas_pixels(), changed);
+      changed_from = 0;
+    } else if (ui_app_take_selection_dirty(&app)) {
+      ui_draw_selected(&app);
+      changed_from = UI_SELECTED_Y;
+    }
+    wiiu_present(&app, changed_from);
   }
 }
 
@@ -215,7 +217,7 @@ int main(int argc, char* argv[]) {
       wiiu_watchdog_arm(5);
       wiiu_proc_stop_running();
       while (wiiu_proc_running())
-        wiiu_present(ui_canvas_pixels(), false);
+        wiiu_present(&app, UI_H);
     }
   } else {
     fprintf(stderr, "Failed to initialize\n");

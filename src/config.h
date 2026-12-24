@@ -57,6 +57,7 @@ typedef struct _CONFIGURATION {
   bool localaudio;
   audio_outputs audio_output;
   int app_limit; // on the start screen, 0 for all
+  bool animations;
   bool quitappafter;
   bool viewonly;
   bool autostream;

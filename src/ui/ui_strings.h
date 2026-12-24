@@ -191,6 +191,8 @@ typedef enum { LANG_EN, LANG_PT, LANG_COUNT } ui_lang_t;
   X(STR_APP_LIMIT, "Applications shown", "Aplicativos mostrados") \
   X(STR_APP_LIMIT_HELP, "Default, last used and open ones always appear", "O padrão, o último usado e o aberto sempre aparecem") \
   X(STR_ALL, "All", "Todos") \
+  X(STR_ANIMATIONS, "Animations", "Animações") \
+  X(STR_ANIMATIONS_HELP, "Movement and fading on the start screen", "Movimento e transição das capas na tela inicial") \
   X(STR_AUTOSTREAM, "Start on its own", "Iniciar sozinho") \
   X(STR_AUTOSTREAM_HELP, "Opens the default application when Moonlight starts", "Abre o aplicativo padrão ao abrir o Moonlight") \
   X(STR_QUIT_AFTER, "Close the app when leaving", "Fechar o app ao sair") \

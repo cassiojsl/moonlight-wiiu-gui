@@ -40,6 +40,7 @@ static void test_defaults(void) {
   CHECK_INT(c.stream.colorRange, COLOR_RANGE_FULL);
   CHECK_INT(c.touch_sensitivity, 100);
   CHECK(c.gamepad_video);
+  CHECK(c.animations);
   CHECK_INT(c.audio_output, AUDIO_OUTPUT_BOTH);
   CHECK_INT(c.app_limit, 0);
   CHECK_INT(c.mouse_mode, MOUSE_MODE_RELATIVE);
@@ -122,6 +123,7 @@ static void test_roundtrip(void) {
   a.stream.audioConfiguration = AUDIO_CONFIGURATION_51_SURROUND;
   a.stream.colorRange = COLOR_RANGE_FULL;
   a.gamepad_video = false;
+  a.animations = false;
   a.audio_output = AUDIO_OUTPUT_GAMEPAD;
   a.localaudio = a.quitappafter = a.viewonly = a.disable_gamepad = a.swap_buttons = a.autostream = true;
   a.mouse_mode = MOUSE_MODE_TOUCHSCREEN;
@@ -146,6 +148,7 @@ static void test_roundtrip(void) {
   CHECK_INT(b.stream.audioConfiguration, AUDIO_CONFIGURATION_51_SURROUND);
   CHECK_INT(b.stream.colorRange, COLOR_RANGE_FULL);
   CHECK(!b.gamepad_video);
+  CHECK(!b.animations);
   CHECK_INT(b.audio_output, AUDIO_OUTPUT_GAMEPAD);
   CHECK(b.localaudio && b.quitappafter && b.viewonly && b.disable_gamepad && b.swap_buttons && b.autostream);
   CHECK_INT(b.mouse_mode, MOUSE_MODE_TOUCHSCREEN);

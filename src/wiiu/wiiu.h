@@ -51,8 +51,8 @@ extern DECODER_RENDERER_CALLBACKS decoder_callbacks_wiiu;
 // present
 bool wiiu_present_init(void);
 void wiiu_present_fini(void);
-// Only uploads the image if it changed
-void wiiu_present(const uint8_t *rgba, bool changed);
+// Shows the interface. Only uploads the rows starting with changed_from, UI_H for none.
+void wiiu_present(const ui_app_t *app, int changed_from);
 
 // input
 void wiiu_input_init(void);

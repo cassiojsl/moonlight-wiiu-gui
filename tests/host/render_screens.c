@@ -5,6 +5,7 @@
 #include "ui_screens.h"
 #include "ui_settings.h"
 
+#include <math.h>
 #include <png.h>
 #include <sys/stat.h>
 
@@ -19,6 +20,43 @@ static void send(ui_event_t event) {
   if (event.request == 0)
     event.request = fake.request;
   ui_app_event(&app, &event);
+}
+
+// Does the work of the graphics chip
+static const uint8_t *with_sprites(void) {
+  static uint8_t out[UI_W * UI_H * 4], px[UI_SPRITE_W * UI_SPRITE_H * 4];
+  ui_sprite_t sprites[UI_SPRITES_MAX];
+  memcpy(out, ui_canvas_pixels(), sizeof(out));
+  int count = ui_sprites(&app, sprites);
+  for (int i = 0; i < count; i++) {
+    const ui_sprite_t *s = &sprites[i];
+    ui_draw_sprite(&app, s, px, UI_SPRITE_W);
+    for (int y = 0; y < UI_H; y++) {
+      for (int x = 0; x < UI_W; x++) {
+        float u = (x + 0.5f - s->x) * COVER_W / s->w, v = (y + 0.5f - s->y) * COVER_H / s->h;
+        const float c = UI_SPRITE_CORNER;
+        if (u < -UI_SPRITE_PAD || v < -UI_SPRITE_PAD || u >= COVER_W + UI_SPRITE_PAD || v >= COVER_H + UI_SPRITE_PAD)
+          continue;
+        if (s->opacity < 255 && (u < 0 || v < 0 || u >= COVER_W || v >= COVER_H ||
+                                 ((u < c || u >= COVER_W - c) && (v < c || v >= COVER_H - c))))
+          continue;
+        float tx = fmaxf(u + UI_SPRITE_PAD - 0.5f, 0), ty = fmaxf(v + UI_SPRITE_PAD - 0.5f, 0);
+        int x0 = tx, y0 = ty, x1 = x0 + 1 < UI_SPRITE_W ? x0 + 1 : x0, y1 = y0 + 1 < UI_SPRITE_H ? y0 + 1 : y0;
+        float value[4];
+        for (int k = 0; k < 4; k++) {
+#define TEXEL(X, Y) px[((Y) * UI_SPRITE_W + (X)) * 4 + k]
+          float top = TEXEL(x0, y0) + (TEXEL(x1, y0) - TEXEL(x0, y0)) * (tx - x0);
+          float bottom = TEXEL(x0, y1) + (TEXEL(x1, y1) - TEXEL(x0, y1)) * (tx - x0);
+          value[k] = top + (bottom - top) * (ty - y0);
+        }
+        float src = s->opacity / 255.0f, dst = s->opacity < 255 ? 1 - src : 1 - value[3] / 255;
+        uint8_t *p = out + (y * UI_W + x) * 4;
+        for (int k = 0; k < 3; k++)
+          p[k] = fminf(value[k] * src + p[k] * dst, 255);
+      }
+    }
+  }
+  return out;
 }
 
 static void shot(const char *name) {
@@ -38,7 +76,7 @@ static void shot(const char *name) {
   }
   snprintf(path, sizeof(path), "out/screens/%s.png", name);
   png_image image = {.version = PNG_IMAGE_VERSION, .width = UI_W, .height = UI_H, .format = PNG_FORMAT_RGBA};
-  CHECK(png_image_write_to_file(&image, path, 0, ui_canvas_pixels(), 0, NULL));
+  CHECK(png_image_write_to_file(&image, path, 0, with_sprites(), 0, NULL));
 }
 
 static void begin(void) {
@@ -67,11 +105,11 @@ static void home(int current_game) {
                     .app_count = 6, .current_game = current_game});
 }
 
-// The quick drawing while covers fade in has to match the complete one
-static void fading(void) {
+static void moving(void) {
   static uint8_t quick[UI_W * UI_H * 4];
   home(0);
   press(UI_RIGHT);
+  ui_app_tick(&app, 60);
   for (int id = 1; id <= 5; id++) {
     uint8_t *px = malloc(20 * 30 * 4);
     for (int i = 0; i < 20 * 30; i++) {
@@ -82,28 +120,30 @@ static void fading(void) {
     }
     send((ui_event_t){.type = EV_COVER, .request = fake.cover_request, .value = id, .cover = {px, 20, 30}});
   }
-  ui_draw(&app);
-  for (int step = 0; ui_app_tick(&app, 60); step++) {
-    ui_draw_moving(&app);
-    memcpy(quick, ui_canvas_pixels(), sizeof(quick));
-    ui_draw(&app);
-    CHECK(memcmp(quick, ui_canvas_pixels(), sizeof(quick)) == 0);
-    if (step == 1)
-      shot("x30-cover-fading");
-  }
+  ui_app_tick(&app, 60);
+  ui_app_tick(&app, 60);
+  shot("x30-cover-fading");
+  while (ui_app_tick(&app, 60))
+    ;
   shot("x31-covers");
+
+  // Drawing only a part has to end up with the same as drawing everything
   press(UI_RIGHT);
+  ui_draw_selected(&app);
+  memcpy(quick, ui_canvas_pixels(), sizeof(quick));
   ui_draw(&app);
-  for (int step = 0; ui_app_tick(&app, 16); step++) {
-    ui_draw_moving(&app);
-    memcpy(quick, ui_canvas_pixels(), sizeof(quick));
-    ui_draw(&app);
-    CHECK(memcmp(quick, ui_canvas_pixels(), sizeof(quick)) == 0);
+  CHECK(memcmp(quick, ui_canvas_pixels(), sizeof(quick)) == 0);
+  for (int step = 0; ui_app_tick(&app, 1000 / 60.0f); step++) {
     char name[32];
-    sprintf(name, "x32-slide-%02d", step);
-    if (step % 3 == 0 && step < 12)
+    sprintf(name, "x32-moving-%02d", step);
+    if (step < 9 && step % 3 == 0)
       shot(name);
   }
+  for (int i = 0; i < 3; i++)
+    press(UI_RIGHT);
+  while (ui_app_tick(&app, 60))
+    ;
+  shot("x33-scrolled");
 }
 
 static void statuses(void) {
@@ -146,7 +186,7 @@ static void approved_screens(void) {
   send((ui_event_t){.type = EV_STAGE, .value = 5});
   shot("5-conectando");
 
-  fading();
+  moving();
   settings(SEC_VIDEO, 2, "6-config-video");
   settings(SEC_AUDIO, 0, "7-config-audio");
   settings(SEC_CONTROLS, 2, "8-config-controles");

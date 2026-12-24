@@ -3,14 +3,14 @@
 #include "ui_settings.h"
 #include "conf_store.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #define COVER_DISTANCE 6
 #define FADE_MS 300
-#define SLIDE_MS 60 // the distance shrinks to a third in this time
-#define SLIDE_MAX 5
+#define MOVE_MS 60 // two thirds of the way are done after this time
 // Loading something or drawing can take a while, nothing should jump because of that
 #define STEP_MAX_MS 60
 #define COVER_MAX 48
@@ -359,13 +359,38 @@ void ui_app_ask_reset_keys(ui_app_t *app)
 
 // Moving between the screens ----------------------------------------------
 
+// Moves the list if the selected application isn't completely on the screen
+static void show_selected(ui_app_t *app)
+{
+  int position = 0, count = 0;
+  for (int i = 0; i < app->app_count; i++) {
+    if (!ui_app_shown(app, i))
+      continue;
+    if (i < app->selected_app)
+      position++;
+    count++;
+  }
+  app->first_app = clamp(app->first_app, position - UI_APPS_VISIBLE + 1, position);
+  app->first_app = clamp(app->first_app, 0, count > UI_APPS_VISIBLE ? count - UI_APPS_VISIBLE : 0);
+}
+
+static void select_app(ui_app_t *app, int index)
+{
+  app->selected_app = index;
+  show_selected(app);
+}
+
 static void open_home(ui_app_t *app)
 {
   set_screen(app, SCR_HOME);
-  app->slide = 0;
   // The limit could have changed
   if (app->app_count > 0 && !ui_app_shown(app, app->selected_app))
     app->selected_app = 0;
+  // Nothing moves when the screen opens
+  show_selected(app);
+  app->scroll = app->first_app;
+  for (int i = 0; i < app->app_count; i++)
+    app->apps[i].focus = i == app->selected_app;
   request_covers(app);
 }
 
@@ -546,16 +571,6 @@ static void run_action(ui_app_t *app, ui_action_t action)
 }
 
 // Input -------------------------------------------------------------------
-
-// The covers start where they were and move to their new place
-static void select_app(ui_app_t *app, int index)
-{
-  int dir = index > app->selected_app ? 1 : -1;
-  for (int i = app->selected_app; i != index && i >= 0; i = ui_app_next(app, i, dir))
-    app->slide += dir * UI_SLIDE_ONE;
-  app->slide = clamp(app->slide, -SLIDE_MAX * UI_SLIDE_ONE, SLIDE_MAX * UI_SLIDE_ONE);
-  app->selected_app = index;
-}
 
 static void home_input(ui_app_t *app, uint32_t pressed)
 {
@@ -871,6 +886,7 @@ static void select_item(ui_app_t *app, int item)
 void ui_app_input(ui_app_t *app, const ui_input_t *input)
 {
   uint32_t pressed = input->pressed;
+  bool was_dirty = app->dirty;
 
   if (input->tapped) {
     for (int i = app->area_count - 1; i >= 0; i--) {
@@ -888,9 +904,17 @@ void ui_app_input(ui_app_t *app, const ui_input_t *input)
     }
   }
 
+  // Drawing everything takes too long to do it for every step
+  bool only_selection = !was_dirty && app->screen == SCR_HOME && app->app_count > 0 &&
+                        (input->tapped || pressed != 0) && (pressed & ~(UI_LEFT | UI_RIGHT)) == 0;
+  if (only_selection) {
+    app->dirty = false;
+    app->selection_dirty = true;
+  } else if (pressed != 0) {
+    app->dirty = true;
+  }
   if (pressed == 0)
     return;
-  app->dirty = true;
 
   switch (app->screen) {
   case SCR_CONNECTING:
@@ -1041,8 +1065,6 @@ static void handle_event(ui_app_t *app, ui_event_t *event)
     if (event->request != app->apps_request)
       return;
     store_cover(app, event->value, &event->cover);
-    if (app->screen == SCR_HOME)
-      app->dirty = true;
     return;
   default:
     break;
@@ -1130,6 +1152,13 @@ void ui_app_save_changes(ui_app_t *app)
     save(app);
 }
 
+bool ui_app_take_selection_dirty(ui_app_t *app)
+{
+  bool dirty = app->selection_dirty;
+  app->selection_dirty = false;
+  return dirty;
+}
+
 bool ui_app_take_dirty(ui_app_t *app)
 {
   bool dirty = app->dirty;
@@ -1137,6 +1166,8 @@ bool ui_app_take_dirty(ui_app_t *app)
   if (dirty && shows_notice(app->screen) && strcmp(app->notice, ui_str(STR_SAVE_FAILED)) == 0)
     app->save_failed = false;
   app->dirty = false;
+  if (dirty)
+    app->selection_dirty = false;
   return dirty;
 }
 
@@ -1173,23 +1204,34 @@ void ui_app_pause(ui_app_t *app)
   add_option(dialog, ACT_END_STREAM, STR_END_STREAM, "");
 }
 
-bool ui_app_tick(ui_app_t *app, unsigned elapsed_ms)
+static bool move_to(float *value, float target, float part)
 {
-  int elapsed = elapsed_ms > STEP_MAX_MS ? STEP_MAX_MS : (int) elapsed_ms;
-  int step = elapsed * 255 / FADE_MS;
-  app->slid = app->slide != 0;
-  if (elapsed > 0)
-    app->slide = app->slide * SLIDE_MS / (SLIDE_MS + elapsed);
-  if (abs(app->slide) < UI_SLIDE_ONE / 200)
-    app->slide = 0;
-  bool changed = app->slid;
+  if (*value == target)
+    return false;
+  *value += (target - *value) * part;
+  if (fabsf(target - *value) < 0.002f)
+    *value = target;
+  return true;
+}
+
+bool ui_app_tick(ui_app_t *app, float elapsed_ms)
+{
+  if (elapsed_ms > STEP_MAX_MS)
+    elapsed_ms = STEP_MAX_MS;
+  int fade = (int) (elapsed_ms * 255 / FADE_MS);
+  float part = 1 - expf(-elapsed_ms / MOVE_MS);
+  if (!app->config->animations) {
+    fade = 255;
+    part = 1;
+  }
+  bool changed = move_to(&app->scroll, app->first_app, part);
   for (int i = 0; i < app->app_count; i++) {
     ui_app_entry_t *entry = &app->apps[i];
-    entry->cover_changed = entry->cover.px != NULL && entry->cover_opacity < 255;
-    if (!entry->cover_changed)
-      continue;
-    entry->cover_opacity = clamp(entry->cover_opacity + (step > 0 ? step : 1), 0, 255);
-    changed = true;
+    changed |= move_to(&entry->focus, i == app->selected_app, part);
+    if (entry->cover.px != NULL && entry->cover_opacity < 255) {
+      entry->cover_opacity = clamp(entry->cover_opacity + (fade > 0 ? fade : 1), 0, 255);
+      changed = true;
+    }
   }
   return changed;
 }

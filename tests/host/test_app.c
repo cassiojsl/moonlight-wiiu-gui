@@ -595,38 +595,6 @@ static void settle(void) {
     ;
 }
 
-static void test_covers_slide(void) {
-  begin_home(0);
-  CHECK_INT(app.slide, 0);
-  press(UI_LEFT); // there is nothing
-  CHECK_INT(app.slide, 0);
-  press(UI_RIGHT);
-  CHECK_INT(app.slide, UI_SLIDE_ONE); // starts where it was
-  int before = app.slide;
-  CHECK(ui_app_tick(&app, 16));
-  CHECK(app.slide > 0 && app.slide < before);
-  settle();
-  CHECK_INT(app.slide, 0);
-  CHECK(!ui_app_tick(&app, 16));
-  press(UI_LEFT);
-  CHECK_INT(app.slide, -UI_SLIDE_ONE);
-  settle();
-  // Changing the direction halfway doesn't jump
-  press(UI_RIGHT);
-  ui_app_tick(&app, 30);
-  before = app.slide;
-  press(UI_LEFT);
-  CHECK_INT(app.slide, before - UI_SLIDE_ONE);
-  settle();
-  ui_app_add_area(&app, (ui_rect_t){0, 0, 10, 10}, 2, 0);
-  ui_app_input(&app, &(ui_input_t){.tapped = true, .x = 5, .y = 5});
-  CHECK_INT(app.selected_app, 2);
-  CHECK_INT(app.slide, 2 * UI_SLIDE_ONE);
-  press(UI_X);
-  press(UI_B);
-  CHECK_INT(app.slide, 0); // not when coming back
-}
-
 static void begin_limited(int limit, const char *last, int current_game) {
   begin(1);
   config.app_limit = limit;
@@ -634,6 +602,74 @@ static void begin_limited(int limit, const char *last, int current_game) {
   ui_app_init(&app, &config, &fake_backend);
   send((ui_event_t){.type = EV_CONNECTED, .status = HOST_READY, .text = "PC", .current_game = current_game,
                     .apps = make_apps(20, NULL), .app_count = 20});
+}
+
+static void test_selection_moves(void) {
+  begin_limited(0, "", 0);
+  CHECK(app.apps[0].focus == 1); // nothing moves when the screen opens
+  CHECK(!ui_app_tick(&app, 16));
+  ui_app_take_dirty(&app);
+  press(UI_RIGHT);
+  CHECK(!ui_app_take_dirty(&app)); // the rest of the screen stays
+  CHECK(ui_app_take_selection_dirty(&app));
+  CHECK(!ui_app_take_selection_dirty(&app));
+  CHECK(app.apps[1].focus == 0);
+  CHECK(ui_app_tick(&app, 16));
+  CHECK(app.apps[0].focus > 0 && app.apps[0].focus < 1);
+  CHECK(app.apps[1].focus > 0 && app.apps[1].focus < 1);
+  settle();
+  CHECK(app.apps[0].focus == 0 && app.apps[1].focus == 1);
+  CHECK(app.scroll == 0);
+
+  // The list only moves when it has to
+  press_times(UI_RIGHT, 3);
+  settle();
+  CHECK_INT(app.selected_app, 4);
+  CHECK(app.scroll == 0);
+  press(UI_RIGHT);
+  CHECK(app.scroll == 0);
+  ui_app_tick(&app, 16);
+  CHECK(app.scroll > 0 && app.scroll < 1);
+  settle();
+  CHECK(app.scroll == 1);
+  press_times(UI_LEFT, 4);
+  settle();
+  CHECK(app.scroll == 1);
+  press(UI_LEFT);
+  settle();
+  CHECK_INT(app.selected_app, 0);
+  CHECK(app.scroll == 0);
+
+  // Everything is in its place when coming back
+  press_times(UI_RIGHT, 10);
+  press(UI_X);
+  press(UI_B);
+  CHECK(app.apps[10].focus == 1);
+  CHECK(app.scroll == 6);
+  CHECK(!ui_app_tick(&app, 16));
+}
+
+static void test_no_animations(void) {
+  begin_limited(0, "", 0);
+  config.animations = false;
+  press_times(UI_RIGHT, 10);
+  send((ui_event_t){.type = EV_COVER, .request = fake.cover_request, .value = app.apps[10].id,
+                    .cover = {malloc(16), 2, 2}});
+  CHECK(ui_app_tick(&app, 1));
+  CHECK(app.apps[0].focus == 0 && app.apps[10].focus == 1);
+  CHECK(app.scroll == 6);
+  CHECK_INT(app.apps[10].cover_opacity, 255);
+  CHECK(!ui_app_tick(&app, 1));
+}
+
+static void test_tap_selects_quickly(void) {
+  begin_limited(0, "", 0);
+  ui_app_take_dirty(&app);
+  ui_app_add_area(&app, (ui_rect_t){0, 0, 10, 10}, 2, 0);
+  ui_app_input(&app, &(ui_input_t){.tapped = true, .x = 5, .y = 5});
+  CHECK_INT(app.selected_app, 2);
+  CHECK(!ui_app_take_dirty(&app));
+  CHECK(ui_app_take_selection_dirty(&app));
 }
 
 static void test_app_limit(void) {
@@ -860,7 +896,7 @@ static void test_dirty(void) {
   CHECK(!ui_app_take_dirty(&app));
   ui_app_input(&app, &(ui_input_t){0});
   CHECK(!ui_app_take_dirty(&app));
-  press(UI_RIGHT);
+  press(UI_Y);
   CHECK(ui_app_take_dirty(&app));
 }
 
@@ -929,7 +965,9 @@ int main(void) {
   RUN(test_many_apps);
   RUN(test_missing_cover_is_not_requested_again);
   RUN(test_cover_fades_in);
-  RUN(test_covers_slide);
+  RUN(test_selection_moves);
+  RUN(test_tap_selects_quickly);
+  RUN(test_no_animations);
   RUN(test_app_limit);
   RUN(test_app_limit_keeps_important_apps);
   RUN(test_app_limit_hides_the_selected_app);

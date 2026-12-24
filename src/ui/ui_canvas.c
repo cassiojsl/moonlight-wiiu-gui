@@ -22,7 +22,10 @@ typedef struct {
   uint8_t *coverage;
 } glyph_t;
 
+static uint8_t *screen;
+// What is drawn to
 static uint8_t *pixels;
+static int target_w, target_h, stride;
 static FT_Library ft_library;
 static FT_Face ft_face;
 static int face_px;
@@ -31,9 +34,10 @@ static int glyph_count;
 
 bool ui_canvas_init(const void *font, size_t size)
 {
-  pixels = malloc(UI_W * UI_H * 4);
-  if (pixels == NULL)
+  screen = malloc(UI_W * UI_H * 4);
+  if (screen == NULL)
     return false;
+  ui_canvas_target(NULL, 0, 0, 0);
   if (FT_Init_FreeType(&ft_library) != 0) {
     ft_library = NULL;
     ui_canvas_fini();
@@ -66,13 +70,22 @@ void ui_canvas_fini(void)
     FT_Done_FreeType(ft_library);
   ft_face = NULL;
   ft_library = NULL;
-  free(pixels);
+  free(screen);
+  screen = NULL;
   pixels = NULL;
 }
 
 uint8_t *ui_canvas_pixels(void)
 {
-  return pixels;
+  return screen;
+}
+
+void ui_canvas_target(uint8_t *px, int w, int h, int row)
+{
+  pixels = px != NULL ? px : screen;
+  target_w = px != NULL ? w : UI_W;
+  target_h = px != NULL ? h : UI_H;
+  stride = px != NULL ? row : UI_W;
 }
 
 static inline void put(uint8_t *p, ui_color_t c)
@@ -92,6 +105,7 @@ static inline void blend(uint8_t *p, ui_color_t c, int alpha)
     p[0] += (c.r - p[0]) * alpha / 255;
     p[1] += (c.g - p[1]) * alpha / 255;
     p[2] += (c.b - p[2]) * alpha / 255;
+    p[3] += (255 - p[3]) * alpha / 255;
   }
 }
 
@@ -102,10 +116,10 @@ static inline int to_alpha(float coverage)
 
 void ui_clear(ui_color_t color)
 {
-  for (int x = 0; x < UI_W; x++)
+  for (int x = 0; x < target_w; x++)
     put(pixels + x * 4, color);
-  for (int y = 1; y < UI_H; y++)
-    memcpy(pixels + y * UI_W * 4, pixels, UI_W * 4);
+  for (int y = 1; y < target_h; y++)
+    memcpy(pixels + y * stride * 4, pixels, target_w * 4);
 }
 
 // How much of a pixel is inside of a rounded rect, 0 to 1
@@ -122,8 +136,8 @@ static float rounded_coverage(ui_rect_t r, float radius, int x, int y)
 static ui_rect_t clip(ui_rect_t r)
 {
   int x0 = r.x < 0 ? 0 : r.x, y0 = r.y < 0 ? 0 : r.y;
-  int x1 = r.x + r.w > UI_W ? UI_W : r.x + r.w;
-  int y1 = r.y + r.h > UI_H ? UI_H : r.y + r.h;
+  int x1 = r.x + r.w > target_w ? target_w : r.x + r.w;
+  int y1 = r.y + r.h > target_h ? target_h : r.y + r.h;
   return (ui_rect_t){x0, y0, x1 > x0 ? x1 - x0 : 0, y1 > y0 ? y1 - y0 : 0};
 }
 
@@ -131,8 +145,13 @@ void ui_fill(ui_rect_t rect, int radius, ui_color_t color)
 {
   ui_rect_t c = clip(rect);
   for (int y = c.y; y < c.y + c.h; y++) {
-    uint8_t *p = pixels + (y * UI_W + c.x) * 4;
+    uint8_t *p = pixels + (y * stride + c.x) * 4;
     bool corner_row = y < rect.y + radius || y >= rect.y + rect.h - radius;
+    if (!corner_row && color.a == 255) {
+      for (int x = 0; x < c.w; x++)
+        put(p + x * 4, color);
+      continue;
+    }
     for (int x = c.x; x < c.x + c.w; x++, p += 4) {
       if (corner_row && (x < rect.x + radius || x >= rect.x + rect.w - radius))
         blend(p, color, to_alpha(rounded_coverage(rect, radius, x, y)));
@@ -156,30 +175,8 @@ void ui_outline(ui_rect_t rect, int radius, int width, ui_color_t color)
         continue;
       float inner = rounded_coverage(in, in_radius, x, y);
       float outer = rounded_coverage(rect, radius, x, y);
-      blend(pixels + (y * UI_W + x) * 4, color,
+      blend(pixels + (y * stride + x) * 4, color,
             to_alpha(fminf(outer, 1) - fmaxf(fminf(inner, 1), 0)));
-    }
-  }
-}
-
-void ui_draw_image_fast(ui_rect_t dst, const ui_image_t *image, int opacity)
-{
-  if (dst.w <= 0 || dst.h <= 0 || image->px == NULL)
-    return;
-
-  ui_rect_t c = clip(dst);
-  int step = image->w * 65536 / dst.w;
-  for (int y = c.y; y < c.y + c.h; y++) {
-    const uint8_t *row = image->px + (y - dst.y) * image->h / dst.h * image->w * 4;
-    uint8_t *p = pixels + (y * UI_W + c.x) * 4;
-    int sx = (c.x - dst.x) * step + step / 2;
-    bool corner_row = y < dst.y + IMAGE_RADIUS || y >= dst.y + dst.h - IMAGE_RADIUS;
-    for (int x = c.x; x < c.x + c.w; x++, p += 4, sx += step) {
-      const uint8_t *v = row + (sx >> 16) * 4;
-      int alpha = opacity;
-      if (corner_row && (x < dst.x + IMAGE_RADIUS || x >= dst.x + dst.w - IMAGE_RADIUS))
-        alpha = to_alpha(rounded_coverage(dst, IMAGE_RADIUS, x, y)) * opacity / 255;
-      blend(p, (ui_color_t){v[0], v[1], v[2], v[3]}, alpha);
     }
   }
 }
@@ -213,7 +210,7 @@ void ui_draw_image(ui_rect_t dst, const ui_image_t *image, int opacity)
       int alpha = opacity;
       if (corner_row && (x < dst.x + IMAGE_RADIUS || x >= dst.x + dst.w - IMAGE_RADIUS))
         alpha = to_alpha(rounded_coverage(dst, IMAGE_RADIUS, x, y)) * opacity / 255;
-      blend(pixels + (y * UI_W + x) * 4, (ui_color_t){v[0], v[1], v[2], v[3]}, alpha);
+      blend(pixels + (y * stride + x) * 4, (ui_color_t){v[0], v[1], v[2], v[3]}, alpha);
     }
   }
 }
@@ -254,7 +251,7 @@ void ui_disc(int cx, int cy, int radius, int lit, ui_color_t color)
       int alpha = to_alpha(coverage);
       if (disc_slice(x, y) >= lit)
         alpha = alpha * 16 / 100;
-      blend(pixels + (py * UI_W + px) * 4, color, alpha);
+      blend(pixels + (py * stride + px) * 4, color, alpha);
     }
   }
 }
@@ -344,7 +341,7 @@ static int draw_glyph(int x, int baseline, int px, ui_color_t color, uint32_t co
   ui_rect_t c = clip((ui_rect_t){left, top, glyph->w, glyph->h});
   for (int py = c.y; py < c.y + c.h; py++) {
     const uint8_t *coverage = glyph->coverage + (py - top) * glyph->w + (c.x - left);
-    uint8_t *p = pixels + (py * UI_W + c.x) * 4;
+    uint8_t *p = pixels + (py * stride + c.x) * 4;
     for (int i = 0; i < c.w; i++, p += 4)
       blend(p, color, coverage[i]);
   }

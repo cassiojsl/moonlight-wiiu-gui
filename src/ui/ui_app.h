@@ -52,7 +52,7 @@ typedef struct {
   ui_image_t cover;
   bool cover_requested;
   int cover_opacity; // 0 to 255, a new cover fades in
-  bool cover_changed; // by the last tick
+  float focus; // 1 when selected and 0 when not, changes slowly
 } ui_app_entry_t;
 
 typedef enum {
@@ -151,8 +151,8 @@ typedef struct {
 
 #define UI_MAX_AREAS 64
 
-// The distance from one cover to the next
-#define UI_SLIDE_ONE 1024
+// Applications which are completely on the screen
+#define UI_APPS_VISIBLE 5
 
 // Added to the index of a section to use it as an item
 #define UI_ITEM_SECTION 100
@@ -180,8 +180,9 @@ typedef struct {
   ui_app_entry_t *apps;
   int app_count;
   int selected_app;
-  int slide;  // how far the covers are from their place, a positive value is to the right
-  bool slid;  // by the last tick
+  bool selection_dirty; // only what depends on the selected application has to be drawn
+  int first_app; // position of the first one which is completely on the screen
+  float scroll;  // moves to first_app
   bool autostream_pending;
 
   host_status_t host_status[HOST_MAX];
@@ -233,9 +234,10 @@ void ui_app_pause(ui_app_t *app);
 void ui_app_save_changes(ui_app_t *app);
 // Returns true if the screen has to be drawn again
 bool ui_app_take_dirty(ui_app_t *app);
+bool ui_app_take_selection_dirty(ui_app_t *app);
 
 // Continues moving and fading the covers, returns true if one of them changed
-bool ui_app_tick(ui_app_t *app, unsigned elapsed_ms);
+bool ui_app_tick(ui_app_t *app, float elapsed_ms);
 
 // The apps on the start screen: the first ones up to the limit and the default, the last used and the open one
 bool ui_app_shown(const ui_app_t *app, int index);
