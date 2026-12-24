@@ -9,6 +9,7 @@
 
 #define COVER_DISTANCE 6
 #define COVER_MAX 48
+#define SHORT_NAME 40
 
 const int ui_bitrates[UI_BITRATE_COUNT] = {
   1000, 1500, 2000, 3000, 4000, 5000, 6000, 8000, 10000, 13000, 15000, 20000,
@@ -161,10 +162,29 @@ static void add_option(ui_dialog_t *dialog, ui_action_t action, ui_string_id_t t
   dialog->options[dialog->option_count++].action = action;
 }
 
+// Long names would push the options off the screen
+static const char *short_name(const ui_app_t *app, int id, char out[SHORT_NAME])
+{
+  const char *name = ui_app_name(app, id);
+  size_t length = strlen(name);
+  if (length < SHORT_NAME - 3) {
+    memcpy(out, name, length + 1);
+    return out;
+  }
+  length = SHORT_NAME - 4;
+  // Don't end in the middle of a character
+  while (length > 0 && ((unsigned char) name[length] & 0xc0) == 0x80)
+    length--;
+  memcpy(out, name, length);
+  strcpy(out + length, "…");
+  return out;
+}
+
 static void open_running_dialog(ui_app_t *app)
 {
-  const char *running = ui_app_name(app, app->current_game);
-  const char *wanted = ui_app_name(app, app->starting_id);
+  char running[SHORT_NAME], wanted[SHORT_NAME];
+  short_name(app, app->current_game, running);
+  short_name(app, app->starting_id, wanted);
   ui_dialog_t *dialog = open_dialog(app, ACT_HOME);
   snprintf(dialog->title, sizeof(dialog->title), ui_str(STR_RUNNING_TITLE), running);
   snprintf(dialog->body, sizeof(dialog->body), ui_str(STR_RUNNING_BODY), wanted);
@@ -228,8 +248,9 @@ static void open_stream_error(ui_app_t *app, int code)
 
 static void open_start_error(ui_app_t *app, const ui_event_t *event)
 {
+  char name[SHORT_NAME];
   ui_dialog_t *dialog = open_dialog(app, ACT_REFRESH);
-  snprintf(dialog->title, sizeof(dialog->title), ui_str(STR_ERR_START), ui_app_name(app, app->starting_id));
+  snprintf(dialog->title, sizeof(dialog->title), ui_str(STR_ERR_START), short_name(app, app->starting_id, name));
   snprintf(dialog->body, sizeof(dialog->body), "%s", ui_str(STR_ERR_START_BODY));
   int length = snprintf(dialog->detail, sizeof(dialog->detail), ui_str(STR_ERROR_CODE), event->value);
   if (event->text[0] != '\0')
@@ -241,8 +262,9 @@ static void open_start_error(ui_app_t *app, const ui_event_t *event)
 
 static void open_quit_error(ui_app_t *app, const char *detail)
 {
+  char name[SHORT_NAME];
   ui_dialog_t *dialog = open_dialog(app, ACT_REFRESH);
-  snprintf(dialog->title, sizeof(dialog->title), ui_str(STR_QUIT_FAILED), ui_app_name(app, app->current_game));
+  snprintf(dialog->title, sizeof(dialog->title), ui_str(STR_QUIT_FAILED), short_name(app, app->current_game, name));
   snprintf(dialog->body, sizeof(dialog->body), "%s", ui_str(STR_QUIT_FAILED_BODY));
   snprintf(dialog->detail, sizeof(dialog->detail), "%s", detail);
   add_option(dialog, ACT_CLOSE_AND_OPEN, STR_RETRY, "");

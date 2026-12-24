@@ -132,7 +132,7 @@ typedef enum { LANG_EN, LANG_PT, LANG_COUNT } ui_lang_t;
   X(STR_LAYOUT, "Button layout", "Posição dos botões") \
   X(STR_LAYOUT_HELP, "Same as the Wii U or same as the Xbox", "Igual ao Wii U ou igual ao Xbox") \
   X(STR_TOUCH, "Touch screen", "Tela de toque") \
-  X(STR_TOUCH_HELP, "What touching the GamePad does on the PC", "Como o toque no GamePad age no PC") \
+  X(STR_TOUCH_HELP, "What touch does on the PC", "Como o toque no GamePad age no PC") \
   X(STR_TOUCH_RELATIVE, "Mouse, like a touchpad", "Mouse, como touchpad") \
   X(STR_TOUCH_ABSOLUTE, "Mouse, where you touch", "Mouse, onde você toca") \
   X(STR_TOUCH_SCREEN, "Touch screen", "Tela de toque") \
