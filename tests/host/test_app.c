@@ -1,0 +1,577 @@
+#include "test.h"
+#include "fake_backend.h"
+#include "conf_store.h"
+
+static CONFIGURATION config;
+static ui_app_t app;
+
+static void press(uint32_t button) {
+  ui_input_t input = {.pressed = button};
+  ui_app_input(&app, &input);
+}
+
+static void press_times(uint32_t button, int count) {
+  while (count-- > 0)
+    press(button);
+}
+
+static void send(ui_event_t event) {
+  if (event.request == 0)
+    event.request = fake.request;
+  ui_app_event(&app, &event);
+}
+
+static ui_app_entry_t *make_apps(int count, const char *const *names) {
+  ui_app_entry_t *apps = calloc(count ? count : 1, sizeof(*apps));
+  for (int i = 0; i < count; i++) {
+    apps[i].id = 100 + i;
+    if (names)
+      strcpy(apps[i].name, names[i]);
+    else
+      sprintf(apps[i].name, "App %d", i);
+  }
+  return apps;
+}
+
+static const char *const NAMES[] = {"Desktop", "Steam Big Picture", "Emuladores"};
+
+static void send_connected(int current_game) {
+  send((ui_event_t){.type = EV_CONNECTED, .status = HOST_READY, .text = "PC da sala",
+                    .current_game = current_game, .apps = make_apps(3, NAMES), .app_count = 3});
+}
+
+// Starts the interface with the given number of computers
+static void begin(int hosts) {
+  fake_reset();
+  ui_app_fini(&app);
+  conf_defaults(&config);
+  for (int i = 0; i < hosts; i++) {
+    char text[64];
+    sprintf(text, "192.168.0.%d PC %d", 10 + i, i);
+    CHECK(conf_parse_host(text, &config.hosts[i]));
+  }
+  config.host_count = hosts;
+}
+
+static void begin_home(int current_game) {
+  begin(1);
+  ui_app_init(&app, &config, &fake_backend);
+  send_connected(current_game);
+  CHECK_INT(app.screen, SCR_HOME);
+}
+
+static void type(const char *text) {
+  for (; *text; text++) {
+    int key = *text == '0' ? 10 : *text == '.' ? 9 : *text - '1';
+    ui_app_add_area(&app, (ui_rect_t){0, 0, 10, 10}, key, UI_A);
+    ui_app_input(&app, &(ui_input_t){.tapped = true, .x = 5, .y = 5});
+  }
+}
+
+static void test_first_run(void) {
+  begin(0);
+  ui_app_init(&app, &config, &fake_backend);
+  CHECK_INT(app.screen, SCR_KEYPAD);
+  press(UI_B); // nowhere to go
+  CHECK_INT(app.screen, SCR_KEYPAD);
+
+  type("192.168.164");
+  CHECK_STR(app.input, "192.168.164");
+  press(UI_PLUS);
+  CHECK(app.has_input_error);
+  CHECK_INT(app.screen, SCR_KEYPAD);
+  CHECK_INT(fake.connects, 0);
+
+  press_times(UI_Y, 11);
+  CHECK_STR(app.input, "");
+  type("192.168.0.15");
+  press(UI_PLUS);
+  CHECK_INT(app.screen, SCR_CONNECTING);
+  CHECK_INT(fake.connects, 1);
+  CHECK_STR(fake.host.address, "192.168.0.15");
+  CHECK_INT(fake.host.port, 47989);
+  CHECK_INT(fake.saved.host_count, 1);
+}
+
+static void test_keypad_navigation(void) {
+  begin(0);
+  ui_app_init(&app, &config, &fake_backend);
+  CHECK_INT(app.selected_key, 0);
+  press(UI_A);
+  press(UI_RIGHT);
+  press(UI_DOWN);
+  press(UI_A);
+  CHECK_STR(app.input, "15");
+  press_times(UI_LEFT, 5);
+  CHECK_INT(app.selected_key, KEYPAD_CONFIRM);
+  press_times(UI_RIGHT, 9);
+  CHECK(app.selected_key % 3 == 2 && app.selected_key < 12);
+  for (int i = 0; i < 40; i++)
+    type("9");
+  CHECK_INT(strlen(app.input), 15);
+}
+
+static void test_reconnect_last(void) {
+  begin(3);
+  strcpy(config.last_address, "192.168.0.12");
+  ui_app_init(&app, &config, &fake_backend);
+  CHECK_INT(app.screen, SCR_CONNECTING);
+  CHECK_STR(fake.host.address, "192.168.0.12");
+  send((ui_event_t){.type = EV_CONNECT_FAILED, .text = "timeout"});
+  CHECK_INT(app.screen, SCR_HOSTS);
+  CHECK(app.notice_is_error);
+  CHECK(strstr(app.notice, "PC 2") != NULL);
+  CHECK_INT(app.selected_host, 2);
+  CHECK_INT(app.host_status[2], HOST_OFFLINE);
+  CHECK_INT(fake.probes, 3);
+}
+
+static void test_probe_results(void) {
+  begin(2);
+  ui_app_init(&app, &config, &fake_backend);
+  press(UI_B);
+  send((ui_event_t){.type = EV_PROBED, .request = fake.probe_request, .value = 1,
+                    .status = HOST_NEEDS_PAIRING, .text = "NOTEBOOK"});
+  CHECK_INT(app.host_status[1], HOST_NEEDS_PAIRING);
+  CHECK_STR(config.hosts[1].name, "NOTEBOOK");
+  send((ui_event_t){.type = EV_PROBED, .request = fake.probe_request, .value = 9, .status = HOST_READY});
+  CHECK_INT(app.host_status[0], HOST_UNKNOWN);
+}
+
+static void test_cancel_connect(void) {
+  begin(1);
+  ui_app_init(&app, &config, &fake_backend);
+  press(UI_B);
+  CHECK_INT(fake.cancels, 1);
+  CHECK_INT(app.screen, SCR_HOSTS);
+}
+
+static void test_unpaired(void) {
+  begin(1);
+  ui_app_init(&app, &config, &fake_backend);
+  send((ui_event_t){.type = EV_CONNECTED, .status = HOST_NEEDS_PAIRING, .text = "PC"});
+  CHECK_INT(app.screen, SCR_PAIRING);
+  CHECK_INT(strlen(app.pin), 4);
+  CHECK_INT(strspn(app.pin, "0123456789"), 4);
+  CHECK_STR(fake.pin, app.pin);
+
+  char first[5];
+  strcpy(first, app.pin);
+  send((ui_event_t){.type = EV_PAIR_FAILED, .text = "x"});
+  CHECK_INT(app.screen, SCR_DIALOG);
+  press(UI_A);
+  CHECK_INT(fake.pairs, 2);
+  CHECK(strcmp(first, app.pin) != 0);
+
+  int connects = fake.connects;
+  send((ui_event_t){.type = EV_PAIRED});
+  CHECK_INT(fake.connects, connects + 1);
+
+  send((ui_event_t){.type = EV_CONNECTED, .status = HOST_NEEDS_PAIRING, .text = "PC"});
+  press(UI_B);
+  CHECK_INT(fake.cancels, 1);
+  CHECK_INT(app.screen, SCR_HOSTS);
+}
+
+static void test_connected_saves_host(void) {
+  begin_home(0);
+  CHECK_STR(fake.saved.last_address, "192.168.0.10");
+  CHECK_STR(fake.saved.hosts[0].name, "PC da sala");
+}
+
+static void test_selection(void) {
+  begin_home(0);
+  CHECK_INT(app.selected_app, 0);
+
+  begin(1);
+  strcpy(config.last_app, "Emuladores");
+  ui_app_init(&app, &config, &fake_backend);
+  send_connected(0);
+  CHECK_INT(app.selected_app, 2);
+
+  begin(1);
+  strcpy(config.last_app, "Emuladores");
+  strcpy(config.default_app, "Steam Big Picture");
+  ui_app_init(&app, &config, &fake_backend);
+  send_connected(0);
+  CHECK_INT(app.selected_app, 1);
+
+  press_times(UI_RIGHT, 5);
+  CHECK_INT(app.selected_app, 2);
+  press_times(UI_LEFT, 5);
+  CHECK_INT(app.selected_app, 0);
+}
+
+static void test_start_saves_last_app(void) {
+  begin_home(0);
+  press(UI_RIGHT);
+  press(UI_A);
+  CHECK_INT(app.screen, SCR_STARTING);
+  CHECK_INT(fake.starts, 1);
+  CHECK_INT(fake.app_id, 101);
+  CHECK_STR(fake.saved.last_app, "Steam Big Picture");
+  send((ui_event_t){.type = EV_STAGE, .value = 5});
+  CHECK_INT(app.stage, 5);
+  send((ui_event_t){.type = EV_STREAM_STARTED});
+  CHECK_INT(app.screen, SCR_STREAMING);
+}
+
+static void test_y_sets_default(void) {
+  begin_home(0);
+  press(UI_RIGHT);
+  press(UI_Y);
+  CHECK_STR(fake.saved.default_app, "Steam Big Picture");
+  CHECK(!app.notice_is_error && app.notice[0]);
+}
+
+static void test_running_same(void) {
+  begin_home(100);
+  press(UI_A);
+  CHECK_INT(app.screen, SCR_STARTING);
+  CHECK_INT(fake.app_id, 100);
+  CHECK_INT(fake.quits, 0);
+}
+
+static void test_running_other(void) {
+  begin_home(101);
+  press(UI_A);
+  CHECK_INT(app.screen, SCR_DIALOG);
+  CHECK_INT(fake.starts, 0);
+  press(UI_B);
+  CHECK_INT(app.screen, SCR_HOME);
+
+  press(UI_A);
+  press(UI_A); // continue
+  CHECK_INT(fake.app_id, 101);
+  CHECK_INT(fake.quits, 0);
+
+  begin_home(101);
+  press(UI_A);
+  press(UI_DOWN);
+  press(UI_A);
+  CHECK_INT(fake.quits, 1);
+  CHECK_INT(fake.starts, 0);
+  send((ui_event_t){.type = EV_APP_QUIT});
+  CHECK_INT(fake.starts, 1);
+  CHECK_INT(fake.app_id, 100);
+
+  begin_home(999); // not in the list
+  press(UI_A);
+  CHECK_INT(app.screen, SCR_DIALOG);
+  press(UI_DOWN);
+  press(UI_A);
+  send((ui_event_t){.type = EV_QUIT_FAILED, .text = "denied"});
+  CHECK_INT(app.screen, SCR_DIALOG);
+  CHECK_INT(fake.starts, 0);
+}
+
+static void test_autostream_once(void) {
+  begin(1);
+  config.autostream = true;
+  strcpy(config.default_app, "Steam Big Picture");
+  ui_app_init(&app, &config, &fake_backend);
+  send_connected(0);
+  CHECK_INT(app.screen, SCR_STARTING);
+  CHECK_INT(fake.app_id, 101);
+  send((ui_event_t){.type = EV_STREAM_STARTED});
+  send((ui_event_t){.type = EV_STREAM_ENDED, .value = 0});
+  CHECK_INT(app.screen, SCR_CONNECTING);
+  send_connected(101);
+  CHECK_INT(app.screen, SCR_HOME);
+  CHECK_INT(fake.starts, 1);
+
+  begin(1);
+  config.autostream = true;
+  strcpy(config.default_app, "Missing");
+  ui_app_init(&app, &config, &fake_backend);
+  send_connected(0);
+  CHECK_INT(app.screen, SCR_HOME);
+  CHECK_INT(fake.starts, 0);
+  CHECK(strstr(app.notice, "Missing") != NULL);
+}
+
+static void stream_error(int bitrate, int code) {
+  begin_home(0);
+  config.stream.bitrate = bitrate;
+  press(UI_A);
+  send((ui_event_t){.type = EV_STREAM_STARTED});
+  send((ui_event_t){.type = EV_STREAM_ENDED, .value = code});
+  CHECK_INT(app.screen, SCR_DIALOG);
+}
+
+static void test_low_bitrate_retry(void) {
+  char code[16];
+  stream_error(10000, -101);
+  sprintf(code, "%d", -101);
+  CHECK(strstr(app.dialog.detail, code) != NULL);
+  CHECK(strstr(app.dialog.options[0].text, "5 Mbps") != NULL);
+  press(UI_A);
+  CHECK_INT(fake.saved.stream.bitrate, 5000);
+  CHECK_INT(fake.starts, 2);
+  CHECK_INT(fake.bitrate, 5000);
+
+  stream_error(1000, -101);
+  CHECK_INT(app.dialog.options[0].action, ACT_RETRY);
+  press(UI_A);
+  CHECK_INT(fake.bitrate, 1000);
+}
+
+static void test_error_actions(void) {
+  stream_error(5000, -1);
+  CHECK(strstr(app.dialog.detail, "-1") != NULL);
+  press(UI_DOWN);
+  press(UI_A);
+  CHECK_INT(app.screen, SCR_SETTINGS);
+  int connects = fake.connects;
+  press(UI_B); // the state of the PC is unknown after an error
+  CHECK_INT(app.screen, SCR_CONNECTING);
+  CHECK_INT(fake.connects, connects + 1);
+
+  begin_home(0);
+  press(UI_A);
+  send((ui_event_t){.type = EV_START_FAILED, .value = -5, .text = "App start request failed"});
+  CHECK_INT(app.screen, SCR_DIALOG);
+  CHECK(strstr(app.dialog.title, "Desktop") != NULL);
+  CHECK(strstr(app.dialog.detail, "App start request failed") != NULL);
+}
+
+static void test_stale_event(void) {
+  begin(2);
+  ui_app_init(&app, &config, &fake_backend);
+  uint32_t old = fake.request;
+  press(UI_B);
+  send((ui_event_t){.type = EV_CONNECTED, .request = old, .status = HOST_READY, .text = "x",
+                    .apps = make_apps(3, NAMES), .app_count = 3});
+  CHECK_INT(app.screen, SCR_HOSTS);
+  CHECK(!app.connected);
+  send((ui_event_t){.type = EV_COVER, .request = old + 1000, .value = 100,
+                    .cover = {malloc(16), 2, 2}});
+}
+
+static void test_empty_apps(void) {
+  begin(1);
+  ui_app_init(&app, &config, &fake_backend);
+  send((ui_event_t){.type = EV_CONNECTED, .status = HOST_READY, .text = "PC", .apps = make_apps(0, NULL)});
+  CHECK_INT(app.screen, SCR_HOME);
+  press(UI_A);
+  press(UI_Y);
+  press(UI_LEFT);
+  press(UI_RIGHT);
+  CHECK_INT(app.screen, SCR_HOME);
+  CHECK_INT(fake.starts, 0);
+}
+
+static void test_many_apps(void) {
+  begin(1);
+  ui_app_init(&app, &config, &fake_backend);
+  send((ui_event_t){.type = EV_CONNECTED, .status = HOST_READY, .text = "PC",
+                    .apps = make_apps(300, NULL), .app_count = 300});
+  CHECK_INT(fake.covers, 7);
+  int answered = 0;
+  for (int i = 0; i < 299; i++) {
+    while (answered < fake.covers) {
+      send((ui_event_t){.type = EV_COVER, .request = fake.cover_request, .value = fake.cover_ids[answered],
+                        .cover = {malloc(16), 2, 2}});
+      answered++;
+    }
+    int loaded = 0;
+    for (int j = 0; j < app.app_count; j++)
+      loaded += app.apps[j].cover.px != NULL;
+    CHECK(loaded <= 48);
+    CHECK(app.apps[app.selected_app].cover.px != NULL);
+    press(UI_RIGHT);
+    for (int j = answered; j < fake.covers; j++)
+      CHECK(abs(fake.cover_ids[j] - 100 - app.selected_app) <= 6);
+  }
+  CHECK_INT(app.selected_app, 299);
+  press_times(UI_LEFT, 299);
+  CHECK(fake.covers > 306); // evicted covers are loaded again
+}
+
+static void test_missing_cover_is_not_requested_again(void) {
+  begin_home(0);
+  CHECK_INT(fake.covers, 3);
+  send((ui_event_t){.type = EV_COVER, .request = fake.cover_request, .value = 100});
+  press(UI_RIGHT);
+  press(UI_LEFT);
+  CHECK_INT(fake.covers, 3);
+}
+
+static void test_hosts_limit(void) {
+  begin(HOST_MAX);
+  ui_app_init(&app, &config, &fake_backend);
+  press(UI_B);
+  press_times(UI_DOWN, 30);
+  CHECK_INT(app.selected_host, HOST_MAX);
+  press(UI_A);
+  CHECK_INT(app.screen, SCR_HOSTS);
+  CHECK(app.notice_is_error);
+}
+
+static void test_duplicate_host(void) {
+  begin(2);
+  ui_app_init(&app, &config, &fake_backend);
+  press(UI_B);
+  press_times(UI_DOWN, 5);
+  press(UI_A);
+  CHECK_INT(app.screen, SCR_KEYPAD);
+  type("192.168.0.11");
+  press(UI_PLUS);
+  CHECK_INT(config.host_count, 2);
+  CHECK_STR(fake.host.address, "192.168.0.11");
+}
+
+static void test_remove_host(void) {
+  begin(3);
+  ui_app_init(&app, &config, &fake_backend);
+  send_connected(0);
+  press(UI_X);
+  CHECK_INT(app.screen, SCR_HOSTS);
+  press(UI_DOWN);
+  press(UI_MINUS);
+  CHECK_INT(app.screen, SCR_DIALOG);
+  press(UI_B);
+  CHECK_INT(config.host_count, 3);
+  press(UI_MINUS);
+  press(UI_A);
+  CHECK_INT(config.host_count, 2);
+  CHECK_STR(config.hosts[1].address, "192.168.0.12");
+  CHECK_INT(fake.saved.host_count, 2);
+  CHECK(app.connected);
+  press(UI_UP);
+  press(UI_MINUS); // the one in use
+  press(UI_A);
+  CHECK(!app.connected);
+  press(UI_B);
+  CHECK_INT(app.screen, SCR_HOSTS);
+  press(UI_MINUS);
+  press(UI_A);
+  CHECK_INT(app.screen, SCR_KEYPAD); // nothing left
+}
+
+static void test_edit_host(void) {
+  begin(1);
+  strcpy(config.last_address, "192.168.0.10");
+  ui_app_init(&app, &config, &fake_backend);
+  press(UI_B);
+  press(UI_Y);
+  CHECK_INT(app.screen, SCR_EDIT_HOST);
+  press(UI_DOWN);
+  press(UI_A);
+  CHECK_INT(app.screen, SCR_KEYPAD);
+  CHECK_STR(app.input, "47989");
+  press_times(UI_Y, 5);
+  type("70000");
+  press(UI_PLUS);
+  CHECK(app.has_input_error);
+  press_times(UI_Y, 5);
+  type("48.000"); // the dot is ignored
+  press(UI_PLUS);
+  CHECK_INT(app.screen, SCR_EDIT_HOST);
+  CHECK_INT(fake.saved.hosts[0].port, 48000);
+  press(UI_UP);
+  press(UI_A);
+  CHECK_STR(app.input, "192.168.0.10");
+  press(UI_Y);
+  type("9");
+  press(UI_PLUS);
+  CHECK_STR(fake.saved.hosts[0].address, "192.168.0.19");
+  CHECK_INT(fake.saved.hosts[0].port, 48000);
+  CHECK_STR(fake.saved.last_address, "192.168.0.19");
+  press(UI_B);
+  CHECK_INT(app.screen, SCR_HOSTS);
+}
+
+static void test_save_failure_notice(void) {
+  begin_home(0);
+  fake.save_fails = true;
+  press(UI_Y);
+  CHECK(app.notice_is_error);
+  CHECK_STR(config.default_app, "Desktop");
+}
+
+static void test_touch(void) {
+  begin_home(0);
+  ui_app_add_area(&app, (ui_rect_t){100, 100, 50, 50}, 2, UI_A);
+  ui_app_input(&app, &(ui_input_t){.tapped = true, .x = 10, .y = 10});
+  CHECK_INT(app.screen, SCR_HOME);
+  ui_app_input(&app, &(ui_input_t){.tapped = true, .x = 120, .y = 120});
+  CHECK_INT(fake.app_id, 102);
+}
+
+static void test_dirty(void) {
+  begin_home(0);
+  CHECK(ui_app_take_dirty(&app));
+  CHECK(!ui_app_take_dirty(&app));
+  ui_app_input(&app, &(ui_input_t){0});
+  CHECK(!ui_app_take_dirty(&app));
+  press(UI_RIGHT);
+  CHECK(ui_app_take_dirty(&app));
+}
+
+static void test_strings(void) {
+  for (int i = 0; i < STR_COUNT; i++) {
+    const char *text[2];
+    for (int l = 0; l < LANG_COUNT; l++) {
+      ui_set_language(l);
+      text[l] = ui_str(i);
+      CHECK(text[l] != NULL && text[l][0] != 0);
+    }
+    // both need the same placeholders
+    const char *a = text[0], *b = text[1];
+    while ((a = strchr(a, '%')) && (b = strchr(b, '%'))) {
+      CHECK_INT(a[1], b[1]);
+      a++;
+      b++;
+    }
+    CHECK(a == NULL && (b == NULL || strchr(b, '%') == NULL));
+  }
+  ui_set_language(LANG_EN);
+}
+
+static void test_formats(void) {
+  char text[32];
+  ui_format_bitrate(text, sizeof(text), 5000);
+  CHECK_STR(text, "5 Mbps");
+  ui_format_bitrate(text, sizeof(text), 1500);
+  CHECK_STR(text, "1.5 Mbps");
+  ui_set_language(LANG_PT);
+  ui_format_bitrate(text, sizeof(text), 1500);
+  CHECK_STR(text, "1,5 Mbps");
+  ui_set_language(LANG_EN);
+  ui_format_bitrate(text, sizeof(text), 1234);
+  CHECK_STR(text, "1234 kbps");
+}
+
+int main(void) {
+  RUN(test_first_run);
+  RUN(test_keypad_navigation);
+  RUN(test_reconnect_last);
+  RUN(test_probe_results);
+  RUN(test_cancel_connect);
+  RUN(test_unpaired);
+  RUN(test_connected_saves_host);
+  RUN(test_selection);
+  RUN(test_start_saves_last_app);
+  RUN(test_y_sets_default);
+  RUN(test_running_same);
+  RUN(test_running_other);
+  RUN(test_autostream_once);
+  RUN(test_low_bitrate_retry);
+  RUN(test_error_actions);
+  RUN(test_stale_event);
+  RUN(test_empty_apps);
+  RUN(test_many_apps);
+  RUN(test_missing_cover_is_not_requested_again);
+  RUN(test_hosts_limit);
+  RUN(test_duplicate_host);
+  RUN(test_remove_host);
+  RUN(test_edit_host);
+  RUN(test_save_failure_notice);
+  RUN(test_touch);
+  RUN(test_dirty);
+  RUN(test_strings);
+  RUN(test_formats);
+  ui_app_fini(&app);
+  return 0;
+}

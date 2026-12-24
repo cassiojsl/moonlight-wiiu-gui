@@ -1,0 +1,212 @@
+// The state of the interface and how it reacts to input and to the backend
+#pragma once
+
+#include "config.h"
+#include "ui_canvas.h"
+#include "ui_strings.h"
+
+typedef enum {
+  SCR_CONNECTING,
+  SCR_HOME,
+  SCR_HOSTS,
+  SCR_KEYPAD,
+  SCR_EDIT_HOST,
+  SCR_PAIRING,
+  SCR_SETTINGS,
+  SCR_DIALOG,
+  SCR_STARTING,
+  SCR_STREAMING
+} ui_screen_t;
+
+typedef enum { HOST_UNKNOWN, HOST_READY, HOST_NEEDS_PAIRING, HOST_OFFLINE } host_status_t;
+
+enum {
+  UI_A = 1,
+  UI_B = 2,
+  UI_X = 4,
+  UI_Y = 8,
+  UI_UP = 16,
+  UI_DOWN = 32,
+  UI_LEFT = 64,
+  UI_RIGHT = 128,
+  UI_L = 256,
+  UI_R = 512,
+  UI_PLUS = 1024,
+  UI_MINUS = 2048
+};
+
+typedef struct {
+  uint32_t pressed;
+  bool tapped;
+  int x, y;
+} ui_input_t;
+
+#define COVER_W 240
+#define COVER_H 360
+
+typedef struct {
+  int id;
+  char name[128];
+  ui_image_t cover;
+  bool cover_requested;
+} ui_app_entry_t;
+
+typedef enum {
+  EV_PROBED,         // value: index, status
+  EV_CONNECTED,      // status, text: name of the PC, current_game, apps
+  EV_CONNECT_FAILED, // text: details
+  EV_PAIRED,
+  EV_PAIR_FAILED,    // text: details
+  EV_STAGE,          // value: finished slices, 0 to 8
+  EV_STREAM_STARTED,
+  EV_START_FAILED,   // value: error code, text: details
+  EV_STREAM_ENDED,   // value: error code, 0 if it ended normally
+  EV_APP_QUIT,
+  EV_QUIT_FAILED,    // text: details
+  EV_COVER,          // value: app id, cover: without pixels if there is none
+  EV_KEYS_RESET,
+  EV_KEYS_FAILED
+} ui_event_type_t;
+
+typedef struct {
+  ui_event_type_t type;
+  uint32_t request;
+  int value;
+  host_status_t status;
+  int current_game;
+  char text[256];
+  // Owned by whoever receives the event
+  ui_app_entry_t *apps;
+  int app_count;
+  ui_image_t cover;
+} ui_event_t;
+
+// Everything returns right away, results arrive as events with the same request
+typedef struct {
+  void (*probe)(uint32_t request, int index, const HOST_ENTRY *host);
+  void (*connect)(uint32_t request, const HOST_ENTRY *host);
+  void (*pair)(uint32_t request, const char pin[5]);
+  void (*cancel)(void);
+  void (*start)(uint32_t request, int app_id, const CONFIGURATION *config);
+  void (*quit_app)(uint32_t request);
+  void (*fetch_cover)(uint32_t request, int app_id);
+  void (*reset_keys)(uint32_t request);
+  bool (*save)(const CONFIGURATION *config);
+  uint32_t (*random)(void);
+} ui_backend_t;
+
+typedef enum { FIELD_NEW_HOST, FIELD_ADDRESS, FIELD_PORT } ui_field_t;
+
+// Keys 0 to 11 are the pad, the last one confirms
+#define KEYPAD_BACKSPACE 11
+#define KEYPAD_CONFIRM 12
+
+typedef enum {
+  ACT_HOME,
+  ACT_HOSTS,
+  ACT_REFRESH,
+  ACT_CONTINUE_APP,
+  ACT_CLOSE_AND_OPEN,
+  ACT_RETRY,
+  ACT_RETRY_LOWER,
+  ACT_VIDEO_SETTINGS,
+  ACT_PAIR_AGAIN,
+  ACT_REMOVE_HOST,
+  ACT_RESET_KEYS,
+  ACT_SETTINGS
+} ui_action_t;
+
+typedef struct {
+  char title[256];
+  char body[512];
+  char detail[320];
+  struct {
+    char text[192];
+    ui_action_t action;
+  } options[3];
+  int option_count;
+  int selected;
+  ui_action_t back;
+} ui_dialog_t;
+
+// A part of the screen which reacts to touch
+typedef struct {
+  ui_rect_t rect;
+  int item;        // selected first, -1 for none
+  uint32_t button; // pressed afterwards
+} ui_area_t;
+
+#define UI_MAX_AREAS 64
+
+#define UI_BITRATE_COUNT 12
+extern const int ui_bitrates[UI_BITRATE_COUNT];
+
+typedef struct {
+  CONFIGURATION *config;
+  const ui_backend_t *backend;
+  ui_screen_t screen;
+  bool dirty;
+
+  uint32_t last_request;
+  uint32_t request, probe_request, apps_request;
+
+  char notice[384];
+  bool notice_is_error;
+
+  // The computer in use
+  int host;
+  bool connected;
+  int current_game;
+  ui_app_entry_t *apps;
+  int app_count;
+  int selected_app;
+  bool autostream_pending;
+
+  host_status_t host_status[HOST_MAX];
+  int selected_host; // host_count is the entry to add one
+
+  int edited_host;
+  int edit_row;
+  ui_field_t field;
+  char input[32];
+  int selected_key;
+  ui_string_id_t input_error;
+  bool has_input_error;
+
+  char pin[5];
+
+  int starting_id;
+  bool closing;
+  int stage;
+
+  ui_dialog_t dialog;
+
+  int section;
+  int setting;
+  ui_screen_t settings_return;
+  bool needs_refresh;
+
+  ui_area_t areas[UI_MAX_AREAS];
+  int area_count;
+} ui_app_t;
+
+void ui_app_init(ui_app_t *app, CONFIGURATION *config, const ui_backend_t *backend);
+void ui_app_fini(ui_app_t *app);
+void ui_app_input(ui_app_t *app, const ui_input_t *input);
+// Takes ownership of the apps and the cover of the event
+void ui_app_event(ui_app_t *app, ui_event_t *event);
+// Returns true if the screen has to be drawn again
+bool ui_app_take_dirty(ui_app_t *app);
+
+// Called while drawing
+void ui_app_add_area(ui_app_t *app, ui_rect_t rect, int item, uint32_t button);
+
+// The name to show for a computer
+const char *ui_host_name(const HOST_ENTRY *host);
+const char *ui_app_name(const ui_app_t *app, int id);
+void ui_format_bitrate(char *out, size_t size, int kbps);
+void ui_format_resolution(char *out, size_t size, const CONFIGURATION *config);
+
+// Shared with the settings
+void ui_app_set_notice(ui_app_t *app, bool is_error, const char *text);
+void ui_app_ask_reset_keys(ui_app_t *app);
