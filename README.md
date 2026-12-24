@@ -6,7 +6,7 @@ This is a fork of [Moonlight Wii U](https://github.com/GaryOderNichts/moonlight-
 
 Thanks also to the [Moonlight](https://github.com/moonlight-stream) team for [Moonlight Embedded](https://github.com/moonlight-stream/moonlight-embedded) and [moonlight-common-c](https://github.com/moonlight-stream/moonlight-common-c), and to everyone who contributed to these projects. Like the original, this version is licensed under the [GPLv3](LICENSE).
 
-This is an unofficial version. Please report problems with it [here](https://github.com/cassiojsl/moonlight-wiiu) and not to the original project.
+This is an unofficial version. Please don't report problems with it on the original project.
 
 ## Screens
 
