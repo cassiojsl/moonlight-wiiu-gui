@@ -108,6 +108,7 @@ typedef enum { LANG_EN, LANG_PT, LANG_COUNT } ui_lang_t;
     "Não foi possível salvar no cartão SD. As mudanças valem até fechar o Moonlight.") \
   X(STR_CANCEL, "Cancel", "Cancelar") \
   X(STR_HINT_START, "Start", "Iniciar") \
+  X(STR_HINT_EXIT, "Close", "Fechar") \
   X(STR_HINT_SET_DEFAULT, "Set as default", "Definir como padrão") \
   X(STR_HINT_EDIT, "Edit", "Editar") \
   X(STR_HINT_BACK, "Back", "Voltar") \

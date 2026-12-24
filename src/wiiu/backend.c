@@ -645,6 +645,7 @@ static const ui_backend_t backend = {
   .fetch_cover = backend_fetch_cover,
   .reset_keys = backend_reset_keys,
   .search = backend_search,
+  .exit = wiiu_proc_stop_running,
   .save = backend_save,
   .random = backend_random,
 };

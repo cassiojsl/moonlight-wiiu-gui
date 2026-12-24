@@ -513,6 +513,10 @@ static void home_input(ui_app_t *app, uint32_t pressed)
     open_settings(app, 0, SCR_HOME);
     return;
   }
+  if (pressed & UI_MINUS) {
+    app->backend->exit();
+    return;
+  }
   if (app->app_count == 0)
     return;
 

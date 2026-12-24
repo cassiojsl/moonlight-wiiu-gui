@@ -97,6 +97,7 @@ typedef struct {
   void (*fetch_cover)(uint32_t request, int app_id);
   void (*reset_keys)(uint32_t request);
   void (*search)(uint32_t request);
+  void (*exit)(void); // closes the program
   bool (*save)(const CONFIGURATION *config);
   uint32_t (*random)(void);
 } ui_backend_t;

@@ -465,6 +465,18 @@ static void test_search_many(void) {
   CHECK_INT(app.found_count, HOST_MAX);
 }
 
+static void test_exit(void) {
+  begin_home(0);
+  press(UI_MINUS);
+  CHECK_INT(fake.exits, 1);
+  // Also without any applications
+  begin(1);
+  ui_app_init(&app, &config, &fake_backend);
+  send((ui_event_t){.type = EV_CONNECTED, .status = HOST_READY, .text = "PC"});
+  press(UI_MINUS);
+  CHECK_INT(fake.exits, 1);
+}
+
 static void test_stale_event(void) {
   begin(2);
   ui_app_init(&app, &config, &fake_backend);
@@ -770,6 +782,7 @@ int main(void) {
   RUN(test_search_again);
   RUN(test_search_leave);
   RUN(test_search_many);
+  RUN(test_exit);
   RUN(test_stale_event);
   RUN(test_empty_apps);
   RUN(test_many_apps);

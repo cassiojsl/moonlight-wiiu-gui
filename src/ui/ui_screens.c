@@ -180,8 +180,9 @@ static void draw_home(ui_app_t *app)
   if (app->app_count == 0) {
     ui_text(LEFT, 210, 48 | UI_BOLD, WHITE, 1100, ui_str(STR_NO_APPS));
     ui_text_wrap((ui_rect_t){LEFT, 236, 860, 0}, 26, DIM, ui_str(STR_NO_APPS_BODY));
-    hint(app, LEFT, "X", UI_X, STR_COMPUTERS);
-    hint_right(app, "+", UI_PLUS, STR_SETTINGS);
+    int x = hint(app, LEFT, "X", UI_X, STR_COMPUTERS);
+    hint(app, x, "+", UI_PLUS, STR_SETTINGS);
+    hint_right(app, "-", UI_MINUS, STR_HINT_EXIT);
     return;
   }
 
@@ -223,8 +224,9 @@ static void draw_home(ui_app_t *app)
 
   int x = hint(app, LEFT, "A", UI_A, STR_HINT_START);
   x = hint(app, x, "Y", UI_Y, STR_HINT_SET_DEFAULT);
-  hint(app, x, "X", UI_X, STR_COMPUTERS);
-  hint_right(app, "+", UI_PLUS, STR_SETTINGS);
+  x = hint(app, x, "X", UI_X, STR_COMPUTERS);
+  hint(app, x, "+", UI_PLUS, STR_SETTINGS);
+  hint_right(app, "-", UI_MINUS, STR_HINT_EXIT);
 }
 
 static void format_address(const HOST_ENTRY *host, char *out, size_t size)

@@ -2,7 +2,7 @@
 #include "ui_app.h"
 
 typedef struct {
-  int probes, connects, pairs, cancels, starts, quits, covers, resets, saves, searches;
+  int probes, connects, pairs, cancels, starts, quits, covers, resets, saves, searches, exits;
   uint32_t request;       // of the last call other than probe and fetch_cover
   uint32_t probe_request, cover_request;
   HOST_ENTRY host;

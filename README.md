@@ -19,7 +19,7 @@ Moonlight Wii U is a port of [Moonlight Embedded](https://github.com/moonlight-s
 
 The interface works with the buttons of the GamePad, the touch screen, Wii U Pro Controllers and Classic Controllers (Pro). It is available in English and Portuguese and follows the language of the console.
 
-* **Start screen**: lists the applications of the PC. The default application or the last used one is already selected. Press Y to make the selected application the default.
+* **Start screen**: lists the applications of the PC. The default application or the last used one is already selected. Press Y to make the selected application the default and - to close Moonlight.
 * **Computers** (X): search the network, add, edit and remove up to 16 PCs. The search finds PCs which use the default port. The port only needs to be changed if you changed it in Sunshine.
 * **Settings** (+): video, audio, controls, connection and session. Press Y to restore the defaults of a section.
 
