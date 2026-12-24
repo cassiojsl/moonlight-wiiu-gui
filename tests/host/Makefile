@@ -1,0 +1,27 @@
+# Host tests for the platform independent code. Run with: make -C tests/host
+ROOT    := ../..
+CC      := gcc
+PKGS    := freetype2 libpng
+CFLAGS  := -std=gnu11 -g -O1 -Wall -Wextra -Wno-unused-parameter -Werror \
+           -fsanitize=address,undefined -fno-sanitize-recover=all \
+           -I$(ROOT)/src -I$(ROOT)/src/ui -I$(ROOT)/src/wiiu -I. \
+           -isystem $(ROOT)/third_party/moonlight-common-c/src $(shell pkg-config --cflags $(PKGS))
+LDLIBS  := $(shell pkg-config --libs $(PKGS)) -lm
+
+TESTS   := test_conf
+
+test_conf_SRC := $(ROOT)/src/conf_store.c
+
+.PHONY: all
+all: $(TESTS:%=run-%)
+
+run-%: out/%
+	./$<
+
+HEADERS := $(wildcard *.h $(ROOT)/src/*.h $(ROOT)/src/*/*.h)
+
+.SECONDARY:
+.SECONDEXPANSION:
+out/%: %.c $$($$*_SRC) $(HEADERS) Makefile
+	@mkdir -p out
+	$(CC) $(CFLAGS) -o $@ $< $($*_SRC) $(LDLIBS)

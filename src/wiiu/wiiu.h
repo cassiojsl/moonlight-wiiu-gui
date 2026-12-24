@@ -5,6 +5,7 @@
 #endif
 
 #define VERSION_STRING "v1.6"
+#define MOONLIGHT_WIIU_PATH "/vol/external01/wiiu/apps/moonlight"
 
 enum {
   STATE_INVALID,
@@ -21,6 +22,7 @@ enum {
 #include <stdint.h>
 #include <stdbool.h>
 #include "font.h"
+#include "../config.h"
 
 #include <gx2/texture.h>
 
@@ -53,6 +55,7 @@ extern DECODER_RENDERER_CALLBACKS decoder_callbacks_wiiu;
 
 // input
 void wiiu_input_init(void);
+void wiiu_input_configure(const CONFIGURATION *config);
 void wiiu_input_update(void); // this is only relevant while streaming
 uint32_t wiiu_input_num_controllers(void);
 uint32_t wiiu_input_buttons_triggered(void); // only really used for the menu

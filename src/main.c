@@ -18,7 +18,7 @@
  */
 
 #include "connection.h"
-#include "config.h"
+#include "conf_store.h"
 
 #include <Limelight.h>
 
@@ -56,8 +56,6 @@ int state = STATE_INVALID;
 int is_error = 0;
 char message_buffer[1024] = "\0";
 
-int autostream = 0;
-
 static int get_app_id(GS_CLIENT client, PSERVER_DATA server, const char *name) {
   PAPP_LIST list = NULL;
   if (gs_applist(client, server, &list) != GS_OK) {
@@ -75,10 +73,12 @@ static int get_app_id(GS_CLIENT client, PSERVER_DATA server, const char *name) {
 }
 
 static int stream(GS_CLIENT client, PSERVER_DATA server, PCONFIGURATION config) {
-  int appId = get_app_id(client, server, config->app);
+  // TODO replaced by the app selection
+  const char *app_name = config->default_app[0] ? config->default_app : "Steam";
+  int appId = get_app_id(client, server, app_name);
   if (appId<0) {
-    fprintf(stderr, "Can't find app %s\n", config->app);
-    sprintf(message_buffer, "Can't find app %s\n", config->app);
+    fprintf(stderr, "Can't find app %s\n", app_name);
+    sprintf(message_buffer, "Can't find app %s\n", app_name);
     is_error = 1;
     return -1;
   }
@@ -88,7 +88,7 @@ static int stream(GS_CLIENT client, PSERVER_DATA server, PCONFIGURATION config) 
   for (int i = 0; i < gamepads; i++)
     gamepad_mask = (gamepad_mask << 1) + 1;
 
-  int ret = gs_start_app(client, server, &config->stream, appId, server->isGfe, config->sops, config->localaudio, gamepad_mask);
+  int ret = gs_start_app(client, server, &config->stream, appId, server->isGfe, false, config->localaudio, gamepad_mask);
   if (ret < 0) {
     if (ret == GS_NOT_SUPPORTED_4K)
       fprintf(stderr, "Server doesn't support 4K\n");
@@ -111,7 +111,7 @@ static int stream(GS_CLIENT client, PSERVER_DATA server, PCONFIGURATION config) 
     printf("Stream %d x %d, %d fps, %d kbps\n", config->stream.width, config->stream.height, config->stream.fps, config->stream.bitrate);
   }
 
-  if (LiStartConnection(&server->serverInfo, &config->stream, &connection_callbacks, &decoder_callbacks_wiiu, &audio_callbacks_wiiu, NULL, 0, config->audio_device, 0) != 0) {
+  if (LiStartConnection(&server->serverInfo, &config->stream, &connection_callbacks, &decoder_callbacks_wiiu, &audio_callbacks_wiiu, NULL, 0, NULL, 0) != 0) {
     fprintf(stderr, "Failed to start connection\n");
     sprintf(message_buffer, "Failed to start connection\n");
     is_error = 1;
@@ -146,39 +146,33 @@ int main(int argc, char* argv[]) {
   Font_Draw_TVDRC();
 
   CONFIGURATION config;
-  config_parse(argc, argv, &config);
+  conf_defaults(&config);
+  conf_load(MOONLIGHT_WIIU_PATH "/moonlight.conf", &config);
+  config.stream.bitrate = conf_effective_bitrate(&config);
+  wiiu_input_configure(&config);
 
-  // TODO
-  config.unsupported = true;
-  config.sops = false;
-
-  if (config.address == NULL) {
+  if (config.host_count == 0) {
     fprintf(stderr, "Specify an IP address\n");
     Font_Clear();
     Font_Print(8, 58, "Specify an IP address in the configuration file.\nMake sure to remove the '#' in front of the 'address' line.");
     state = STATE_INVALID;
   }
   else {
-    char host_config_file[PATH_MAX];
-    snprintf(host_config_file, PATH_MAX, "/vol/external01/moonlight/hosts/%s.conf", config.address);
-    if (access(host_config_file, R_OK) != -1)
-      config_file_parse(host_config_file, &config);
-    
     // automatically connect on first launch
     state = STATE_CONNECTING;
   }
 
   wiiu_stream_init(config.stream.width, config.stream.height);
 
-  GS_CLIENT client = gs_new(config.key_dir);
+  GS_CLIENT client = gs_new(MOONLIGHT_WIIU_PATH "/keys");
   if (client == NULL && gs_get_error(NULL) == GS_BAD_CONF) {
-    if (gs_conf_init(config.key_dir) != GS_OK) {
+    if (gs_conf_init(MOONLIGHT_WIIU_PATH "/keys") != GS_OK) {
       fprintf(stderr, "Failed to create client info: %s\n", gs_get_error_message());
       Font_Clear();
       Font_Printf(8, 58, "Failed to create client info:\n %s.", gs_get_error_message());
       state = STATE_INVALID;
     } else {
-      client = gs_new(config.key_dir);
+      client = gs_new(MOONLIGHT_WIIU_PATH "/keys");
     }
   }
 
@@ -203,7 +197,7 @@ int main(int argc, char* argv[]) {
 
         Font_Printf(8, 58, "Moonlight Wii U %s (Disconnected)\n"
                            SCREEN_BAR
-                           "Press \ue000 to connect to %s", VERSION_STRING, config.address);
+                           "Press \ue000 to connect to %s", VERSION_STRING, config.hosts[0].address);
 
         if (is_error) {
           Font_SetColor(255, 0, 0, 255);
@@ -224,17 +218,17 @@ int main(int argc, char* argv[]) {
         break;
       }
       case STATE_CONNECTING: {
-        printf("Connecting to %s...\n", config.address);
+        printf("Connecting to %s...\n", config.hosts[0].address);
 
         Font_Clear();
         Font_SetSize(50);
         Font_SetColor(255, 255, 255, 255);
 
-        Font_Printf(8, 58, "Connecting to %s...\n", config.address);
+        Font_Printf(8, 58, "Connecting to %s...\n", config.hosts[0].address);
         Font_Draw_TVDRC();
 
         int ret;
-        if ((ret = gs_get_status(client, &server, config.address, config.unsupported)) == GS_OUT_OF_MEMORY) {
+        if ((ret = gs_get_status(client, &server, config.hosts[0].address, true)) == GS_OUT_OF_MEMORY) {
           fprintf(stderr, "Not enough memory\n");
           sprintf(message_buffer, "Not enough memory\n");
           is_error = 1;
@@ -259,7 +253,7 @@ int main(int argc, char* argv[]) {
           state = STATE_DISCONNECTED;
           break;
         } else if (ret != GS_OK) {
-          fprintf(stderr, "Can't connect to server %s\n", config.address);
+          fprintf(stderr, "Can't connect to server %s\n", config.hosts[0].address);
           sprintf(message_buffer, "Can't connect to server\n");
           is_error = 1;
           state = STATE_DISCONNECTED;
@@ -271,7 +265,7 @@ int main(int argc, char* argv[]) {
           printf("Server codec flags: 0x%x\n", server.serverInfo.serverCodecModeSupport);
         }
 
-        if (autostream) {
+        if (config.autostream) {
           state = STATE_START_STREAM;
           break;
         }
@@ -286,7 +280,7 @@ int main(int argc, char* argv[]) {
 
         Font_Printf(8, 58, "Moonlight Wii U %s (Connected to %s)\n"
                            SCREEN_BAR
-                           "Press \ue000 to stream\nPress \ue001 to pair\n", VERSION_STRING, config.address);
+                           "Press \ue000 to stream\nPress \ue001 to pair\n", VERSION_STRING, config.hosts[0].address);
 
         if (is_error) {
           Font_SetColor(255, 0, 0, 255);

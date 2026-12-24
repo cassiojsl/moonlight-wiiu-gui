@@ -12,9 +12,9 @@
 
 #define millis() OSTicksToMilliseconds(OSGetTime())
 
-int disable_gamepad = 0;
-int swap_buttons = 0;
-mouse_modes mouse_mode = MOUSE_MODE_RELATIVE;
+static bool disable_gamepad = false;
+static bool swap_buttons = false;
+static mouse_modes mouse_mode = MOUSE_MODE_RELATIVE;
 
 static char lastTouched = 0;
 static char touched = 0;
@@ -105,6 +105,13 @@ void handleTouch(VPADTouchData touch) {
 
     lastTouched = touch.touched ? lastTouched : 0; // Keep value unless released
   }
+}
+
+void wiiu_input_configure(const CONFIGURATION *config)
+{
+  disable_gamepad = config->disable_gamepad;
+  swap_buttons = config->swap_buttons;
+  mouse_mode = config->mouse_mode;
 }
 
 void wiiu_input_init(void)

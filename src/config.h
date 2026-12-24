@@ -16,14 +16,15 @@
  * You should have received a copy of the GNU General Public License
  * along with Moonlight; if not, see <http://www.gnu.org/licenses/>.
  */
+#pragma once
 
 #include <Limelight.h>
 
 #include <stdbool.h>
+#include <stdint.h>
 
-#define MAX_INPUTS 6
-
-enum codecs { CODEC_UNSPECIFIED, CODEC_H264, CODEC_HEVC, CODEC_AV1 };
+#define HOST_MAX 16
+#define DEFAULT_PORT 47989
 
 typedef enum mouse_modes {
   MOUSE_MODE_RELATIVE,
@@ -31,34 +32,28 @@ typedef enum mouse_modes {
   MOUSE_MODE_TOUCHSCREEN
 } mouse_modes;
 
+typedef struct {
+  char address[64];
+  uint16_t port;
+  char name[64];
+} HOST_ENTRY;
+
 typedef struct _CONFIGURATION {
+  // bitrate stays -1 while automatic, see conf_effective_bitrate()
   STREAM_CONFIGURATION stream;
+  HOST_ENTRY hosts[HOST_MAX];
+  int host_count;
+  char last_address[64];
+  char last_app[128];
+  char default_app[128]; // empty: preselect the last used app
   int debug_level;
-  char* app;
-  char* action;
-  char* address;
-  char* mapping;
-  char* platform;
-  char* audio_device;
-  char* config_file;
-  char key_dir[4096];
-  bool sops;
   bool localaudio;
-  bool fullscreen;
-  int rotate;
-  bool unsupported;
   bool quitappafter;
   bool viewonly;
-  bool mouse_emulation;
-  char* inputs[MAX_INPUTS];
-  int inputsCount;
-  enum codecs codec;
-  bool hdr;
-  int pin;
-  unsigned short port;
+  bool autostream;
+  bool gamepad_video;
+  bool disable_gamepad;
+  bool swap_buttons;
+  mouse_modes mouse_mode;
+  int touch_sensitivity; // percent
 } CONFIGURATION, *PCONFIGURATION;
-
-extern bool inputAdded;
-
-bool config_file_parse(char* filename, PCONFIGURATION config);
-void config_parse(int argc, char* argv[], PCONFIGURATION config);
