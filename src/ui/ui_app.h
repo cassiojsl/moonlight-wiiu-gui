@@ -138,6 +138,9 @@ typedef struct {
 
 #define UI_MAX_AREAS 64
 
+// Added to the index of a section to use it as an item
+#define UI_ITEM_SECTION 100
+
 #define UI_BITRATE_COUNT 12
 extern const int ui_bitrates[UI_BITRATE_COUNT];
 

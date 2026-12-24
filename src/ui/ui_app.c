@@ -1,5 +1,6 @@
 #include "ui_app.h"
 #include "ui_image.h"
+#include "ui_settings.h"
 #include "conf_store.h"
 
 #include <stdio.h>
@@ -642,8 +643,28 @@ static void dialog_input(ui_app_t *app, uint32_t pressed)
 
 static void settings_input(ui_app_t *app, uint32_t pressed)
 {
-  if (pressed & UI_B)
+  if (pressed & UI_B) {
     close_settings(app);
+    return;
+  }
+
+  int section = (pressed & UI_R ? 1 : 0) - (pressed & UI_L ? 1 : 0);
+  if (section != 0) {
+    app->section = (app->section + section + SEC_COUNT) % SEC_COUNT;
+    app->setting = 0;
+    return;
+  }
+
+  int row = (pressed & UI_DOWN ? 1 : 0) - (pressed & UI_UP ? 1 : 0);
+  app->setting = clamp(app->setting + row, 0, ui_settings_count(app->section) - 1);
+
+  if (pressed & UI_Y)
+    ui_settings_reset(app, app->section);
+  else if (ui_settings_is_action(app->section, app->setting)) {
+    if (pressed & UI_A)
+      ui_app_ask_reset_keys(app);
+  } else if (pressed & (UI_RIGHT | UI_LEFT))
+    ui_settings_step(app, app->section, app->setting, pressed & UI_RIGHT ? 1 : -1);
 }
 
 static void select_item(ui_app_t *app, int item)
@@ -665,7 +686,12 @@ static void select_item(ui_app_t *app, int item)
     app->dialog.selected = clamp(item, 0, app->dialog.option_count - 1);
     break;
   case SCR_SETTINGS:
-    app->setting = item;
+    if (item >= UI_ITEM_SECTION) {
+      app->section = clamp(item - UI_ITEM_SECTION, 0, SEC_COUNT - 1);
+      app->setting = 0;
+    } else {
+      app->setting = item;
+    }
     break;
   default:
     break;
