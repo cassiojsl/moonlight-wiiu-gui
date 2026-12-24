@@ -551,6 +551,30 @@ static void test_touch(void) {
   CHECK_INT(fake.app_id, 102);
 }
 
+static void test_notice_goes_away(void) {
+  begin_home(0);
+  press(UI_Y);
+  CHECK(app.notice[0]);
+  press(UI_LEFT); // already the first one
+  CHECK(app.notice[0]);
+  press(UI_RIGHT);
+  CHECK_STR(app.notice, "");
+}
+
+static void test_pair_while_playing(void) {
+  begin(1);
+  ui_app_init(&app, &config, &fake_backend);
+  send((ui_event_t){.type = EV_CONNECTED, .status = HOST_NEEDS_PAIRING, .text = "PC", .current_game = 5});
+  CHECK_INT(app.screen, SCR_DIALOG);
+  CHECK_STR(app.dialog.title, ui_str(STR_PAIR_BUSY));
+  CHECK_INT(fake.pairs, 0);
+  int connects = fake.connects;
+  press(UI_A); // look again
+  CHECK_INT(fake.connects, connects + 1);
+  send((ui_event_t){.type = EV_CONNECTED, .status = HOST_NEEDS_PAIRING, .text = "PC"});
+  CHECK_INT(app.screen, SCR_PAIRING);
+}
+
 static void test_dirty(void) {
   begin_home(0);
   CHECK(ui_app_take_dirty(&app));
@@ -622,6 +646,8 @@ int main(void) {
   RUN(test_save_failure_notice);
   RUN(test_save_failure_reaches_the_user);
   RUN(test_touch);
+  RUN(test_notice_goes_away);
+  RUN(test_pair_while_playing);
   RUN(test_dirty);
   RUN(test_strings);
   RUN(test_formats);

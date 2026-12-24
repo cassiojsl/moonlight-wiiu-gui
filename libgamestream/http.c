@@ -32,8 +32,12 @@
 #define PATH_SEPARATOR '/'
 #endif
 
+// Far more than any list or cover needs
+#define HTTP_MAX_SIZE ((size_t) 16 * 1024 * 1024)
+
 struct HTTP_T {
     CURL *curl;
+    bool unreachable;
     volatile bool cancelled;
 };
 
@@ -45,8 +49,14 @@ static size_t write_fn(void *contents, size_t size, size_t nmemb, void *userp) {
     size_t realsize = size * nmemb;
     HTTP_DATA *mem = (HTTP_DATA *) userp;
 
+    // Returning less than realsize aborts the request
+    if (realsize > HTTP_MAX_SIZE - mem->size) {
+        return 0;
+    }
     void *allocated = realloc(mem->memory, mem->size + realsize + 1);
-    assert(allocated != NULL);
+    if (allocated == NULL) {
+        return 0;
+    }
     mem->memory = allocated;
     memcpy(&(mem->memory[mem->size]), contents, realsize);
     mem->size += realsize;
@@ -83,6 +93,7 @@ HTTP *http_create(const char *keydir) {
     assert(http != NULL);
     http->curl = curl;
     http->cancelled = false;
+    http->unreachable = false;
     curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, progress_fn);
     curl_easy_setopt(curl, CURLOPT_XFERINFODATA, http);
     curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);
@@ -108,6 +119,9 @@ int http_request(HTTP *http, char *url, HTTP_DATA *data) {
 
     int ret = GS_FAILED;
     CURLcode res = curl_easy_perform(curl);
+    double connect_time = 0;
+    curl_easy_getinfo(curl, CURLINFO_CONNECT_TIME, &connect_time);
+    http->unreachable = res == CURLE_COULDNT_RESOLVE_HOST || (res == CURLE_OPERATION_TIMEDOUT && connect_time == 0);
 
     if (res != CURLE_OK) {
         const char *errmsg = curl_easy_strerror(res);
@@ -132,6 +146,10 @@ void http_destroy(HTTP *http) {
 void http_set_timeout(HTTP *http, int timeout) {
     assert(http != NULL);
     curl_easy_setopt(http->curl, CURLOPT_TIMEOUT, timeout);
+}
+
+bool http_is_unreachable(const HTTP *http) {
+    return http->unreachable;
 }
 
 void http_set_cancelled(HTTP *http, bool cancelled) {

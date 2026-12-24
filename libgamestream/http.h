@@ -40,6 +40,9 @@ void http_destroy(HTTP *http);
 
 void http_set_timeout(HTTP *http, int timeout);
 
+// Whether the last request never reached the host
+bool http_is_unreachable(const HTTP *http);
+
 void http_set_cancelled(HTTP *http, bool cancelled);
 
 HTTP_DATA * http_data_alloc();

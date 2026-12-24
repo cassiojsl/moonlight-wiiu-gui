@@ -226,7 +226,8 @@ static int load_server_status(GS_CLIENT hnd, PSERVER_DATA server) {
         }
 
         i++;
-    } while (ret != GS_OK && i < 2);
+        // Waiting for a computer which is off once is enough
+    } while (ret != GS_OK && i < 2 && !http_is_unreachable(hnd->http));
 
     if (ret == GS_OK && !server->unsupported) {
         if (server->serverMajorVersion > MAX_SUPPORTED_GFE_VERSION) {

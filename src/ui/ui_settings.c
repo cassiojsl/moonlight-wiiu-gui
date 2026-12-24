@@ -234,6 +234,7 @@ void ui_settings_step(ui_app_t *app, ui_section_t section, int row, int dir)
   int current = get(app->config, option);
 
   app->dirty = true;
+  app->settings_changed = true;
   if (option == OPT_DEFAULT_APP) {
     step_default_app(app, dir);
     return;
@@ -279,4 +280,5 @@ void ui_settings_reset(ui_app_t *app, ui_section_t section)
       set(app->config, option, get(&defaults, option));
   }
   app->dirty = true;
+  app->settings_changed = true;
 }

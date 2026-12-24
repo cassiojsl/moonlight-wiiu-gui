@@ -229,6 +229,37 @@ static void test_reset_keys(void) {
   CHECK(app.notice_is_error);
 }
 
+static void test_reset_keys_busy(void) {
+  open_reset();
+  press(UI_A);
+  CHECK(app.busy);
+  press(UI_A);
+  press(UI_B);
+  press(UI_DOWN);
+  CHECK_INT(app.screen, SCR_DIALOG);
+  CHECK_INT(fake.resets, 1);
+  send((ui_event_t){.type = EV_KEYS_RESET});
+  CHECK(!app.busy);
+  CHECK_INT(app.screen, SCR_HOSTS);
+}
+
+static void test_save_on_exit(void) {
+  begin();
+  int saves = fake.saves;
+  ui_app_save_changes(&app);
+  CHECK_INT(fake.saves, saves); // nothing changed
+  press(UI_DOWN);
+  press(UI_RIGHT);
+  ui_app_save_changes(&app);
+  CHECK_INT(fake.saves, saves + 1);
+  CHECK_INT(fake.saved.stream.fps, 60);
+  ui_app_save_changes(&app);
+  CHECK_INT(fake.saves, saves + 1);
+  press(UI_Y); // defaults
+  ui_app_save_changes(&app);
+  CHECK_INT(fake.saved.stream.fps, 30);
+}
+
 static void test_save_error(void) {
   begin();
   fake.save_fails = true;
@@ -248,6 +279,8 @@ int main(void) {
   RUN(test_default_app);
   RUN(test_navigation);
   RUN(test_reset_keys);
+  RUN(test_reset_keys_busy);
+  RUN(test_save_on_exit);
   RUN(test_save_error);
   ui_app_fini(&app);
   return 0;

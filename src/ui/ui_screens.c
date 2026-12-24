@@ -512,6 +512,10 @@ static void draw_dialog(ui_app_t *app)
   y += title_h + 10;
   ui_text_wrap((ui_rect_t){LEFT, y, 860, 0}, 26, DIM, dialog->body);
   y += body_h + gap;
+  if (app->busy) {
+    ui_text_wrap((ui_rect_t){LEFT, y, 860, 0}, 26, WHITE, ui_str(STR_REPAIR_BUSY));
+    return;
+  }
   for (int i = 0; i < dialog->option_count; i++) {
     button(app, (ui_rect_t){LEFT, y, 640, option_h}, i == dialog->selected, dialog->options[i].text, i);
     y += option_h + space;

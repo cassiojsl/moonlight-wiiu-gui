@@ -90,6 +90,10 @@ static void handle_events(void) {
   }
 }
 
+static void save_changes(void) {
+  ui_app_save_changes(&app);
+}
+
 static void run(void) {
   while (wiiu_proc_running()) {
     handle_events();
@@ -145,6 +149,7 @@ int main(int argc, char* argv[]) {
   ready = wiiu_backend_init(MOONLIGHT_WIIU_PATH "/keys", MOONLIGHT_WIIU_PATH "/moonlight.conf") && ready;
   if (ready) {
     ui_app_init(&app, &config, wiiu_backend());
+    wiiu_proc_set_leave_callback(save_changes);
     run();
   } else {
     fprintf(stderr, "Failed to initialize\n");

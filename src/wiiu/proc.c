@@ -17,6 +17,7 @@
 static int running = 0;
 static int fromHBL = 0;
 static int homeEnabled = 1;
+static void (*leaveCallback)(void) = NULL;
 
 static uint32_t procSaveCallback(void* context)
 {
@@ -77,14 +78,26 @@ int wiiu_proc_running(void)
         running = false;
     }
     else if (status == PROCUI_STATUS_RELEASE_FOREGROUND) {
+        // The program could be closed without coming back
+        if (leaveCallback) {
+            leaveCallback();
+        }
         ProcUIDrawDoneRelease();
     }
 
     if (!running) {
+        if (leaveCallback) {
+            leaveCallback();
+        }
         ProcUIShutdown();
     }
 
     return running;
+}
+
+void wiiu_proc_set_leave_callback(void (*callback)(void))
+{
+    leaveCallback = callback;
 }
 
 void wiiu_proc_stop_running(void)

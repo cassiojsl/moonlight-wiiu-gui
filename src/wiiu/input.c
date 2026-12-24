@@ -473,6 +473,9 @@ void start_input_thread(void)
 
   thread_running = 1;
   stop_requested = false;
+  // A finger could have been on the screen when the last stream ended
+  touched = 0;
+  lastTouched = 0;
 
   OSSetThreadName(&inputThread, "PadInput");
   OSSetThreadDeallocator(&inputThread, thread_deallocator);

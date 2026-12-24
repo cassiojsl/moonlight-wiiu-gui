@@ -42,6 +42,9 @@ typedef enum { LANG_EN, LANG_PT, LANG_COUNT } ui_lang_t;
   X(STR_PAIR_BODY, "In Sunshine, open the configuration page, go to the PIN tab and enter the number. This screen moves on once the PC accepts it.", \
     "No Sunshine, abra a página de configuração, entre na aba PIN e digite o número. A tela avança sozinha quando o PC aceitar.") \
   X(STR_PAIRING_WITH, "Pairing with %s, %s", "Pareando com %s, %s") \
+  X(STR_PAIR_BUSY, "Close the game on the PC first", "Feche o jogo no PC primeiro") \
+  X(STR_PAIR_BUSY_BODY, "The PC can't be paired while an application is open. Close it on the PC and try again.", \
+    "Não dá para parear enquanto um aplicativo está aberto. Feche no PC e tente de novo.") \
   X(STR_PAIR_FAILED, "Pairing didn't work", "O pareamento não funcionou") \
   X(STR_PAIR_FAILED_BODY, "The PC didn't accept the PIN in time. A new number is created when you try again.", \
     "O PC não aceitou o PIN a tempo. Um novo número é criado quando você tentar de novo.") \
@@ -153,6 +156,7 @@ typedef enum { LANG_EN, LANG_PT, LANG_COUNT } ui_lang_t;
     "Apaga as chaves deste Wii U. Todos os PCs precisarão ser pareados de novo.") \
   X(STR_REPAIR_TITLE, "Reset pairing?", "Refazer pareamento?") \
   X(STR_REPAIR_CONFIRM, "Delete the keys", "Apagar as chaves") \
+  X(STR_REPAIR_BUSY, "Creating new keys. This can take a few seconds.", "Criando novas chaves. Isso pode levar alguns segundos.") \
   X(STR_REPAIR_DONE, "The keys were deleted. Choose a computer to pair again.", "As chaves foram apagadas. Escolha um computador para parear de novo.") \
   X(STR_REPAIR_FAILED, "The keys couldn't be deleted. Check the SD card.", "Não foi possível apagar as chaves. Confira o cartão SD.") \
   X(STR_DEFAULT_APP, "Default application", "Aplicativo padrão") \

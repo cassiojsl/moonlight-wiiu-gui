@@ -61,6 +61,8 @@ void wiiu_proc_shutdown(void);
 void wiiu_proc_register_home_callback(void);
 int wiiu_proc_running(void);
 void wiiu_proc_stop_running(void);
+// Called before the program loses the screen or is closed
+void wiiu_proc_set_leave_callback(void (*callback)(void));
 void wiiu_proc_set_home_enabled(int enabled);
 
 // net

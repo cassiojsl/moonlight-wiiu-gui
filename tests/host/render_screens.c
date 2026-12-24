@@ -188,6 +188,7 @@ static void other_screens(const char *suffix) {
   press(UI_A);
   SHOT("x11-reset-dialog");
   press(UI_A);
+  SHOT("x20-reset-busy");
   send((ui_event_t){.type = EV_KEYS_FAILED});
   SHOT("x12-reset-failed");
 
@@ -209,6 +210,9 @@ static void other_screens(const char *suffix) {
   SHOT("x15-pairing");
   send((ui_event_t){.type = EV_PAIR_FAILED, .text = "Pairing failed"});
   SHOT("x16-pair-failed");
+  begin();
+  send((ui_event_t){.type = EV_CONNECTED, .status = HOST_NEEDS_PAIRING, .text = "PC", .current_game = 5});
+  SHOT("x21-pair-busy");
   settings(SEC_VIDEO, 2, name);
   SHOT("x17-video");
   settings(SEC_CONTROLS, 2, name);

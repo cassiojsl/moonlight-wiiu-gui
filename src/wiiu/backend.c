@@ -45,7 +45,7 @@ static OSMutex mutex;
 static OSCondition work_available;
 static job_queue_t jobs;
 static event_node_t *first_event, *last_event;
-static bool quitting;
+static volatile bool quitting;
 static bool working;
 static job_type_t running_job;
 static GS_CLIENT client;
@@ -127,6 +127,10 @@ void wiiu_backend_stream_stage(int stage)
     .value = (stage * 8 + (STAGE_MAX - 2)) / (STAGE_MAX - 1),
   };
   post(&event);
+
+  // LiStartConnection forgets interruptions from before it was called
+  if (quitting)
+    LiInterruptConnection();
 }
 
 void wiiu_backend_stream_stage_failed(int stage, int error)
@@ -292,7 +296,7 @@ static void run_start(job_t *job)
   if (result == GS_OK)
     result = gs_start_app(client, &server, stream, job->value, server.isGfe, false,
                           job->config.localaudio, gamepad_mask);
-  if (result == GS_OK) {
+  if (result == GS_OK && !quitting) {
     wiiu_stream_reset();
     failed_stage = STAGE_NONE;
     stage_error = 0;

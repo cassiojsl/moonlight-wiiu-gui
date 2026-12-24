@@ -184,11 +184,13 @@ typedef struct {
   int stage;
 
   ui_dialog_t dialog;
+  bool busy; // the dialog waits for a result
 
   int section;
   int setting;
   ui_screen_t settings_return;
   bool needs_refresh;
+  bool settings_changed; // and not saved yet
 
   ui_area_t areas[UI_MAX_AREAS];
   int area_count;
@@ -199,6 +201,8 @@ void ui_app_fini(ui_app_t *app);
 void ui_app_input(ui_app_t *app, const ui_input_t *input);
 // Takes ownership of the apps and the cover of the event
 void ui_app_event(ui_app_t *app, ui_event_t *event);
+// Saves settings which were changed without leaving the screen, for when the program is closed
+void ui_app_save_changes(ui_app_t *app);
 // Returns true if the screen has to be drawn again
 bool ui_app_take_dirty(ui_app_t *app);
 

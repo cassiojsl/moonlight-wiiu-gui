@@ -38,6 +38,7 @@ static void set_screen(ui_app_t *app, ui_screen_t screen)
   app->screen = screen;
   app->notice[0] = '\0';
   app->area_count = 0;
+  app->busy = false;
   app->dirty = true;
   if (app->save_failed && shows_notice(screen))
     ui_app_set_notice(app, true, ui_str(STR_SAVE_FAILED));
@@ -54,6 +55,8 @@ void ui_app_set_notice(ui_app_t *app, bool is_error, const char *text)
 static void save(ui_app_t *app)
 {
   app->save_failed = !app->backend->save(app->config);
+  if (!app->save_failed)
+    app->settings_changed = false;
   if (app->save_failed && shows_notice(app->screen))
     ui_app_set_notice(app, true, ui_str(STR_SAVE_FAILED));
 }
@@ -289,6 +292,15 @@ static void open_pair_error(ui_app_t *app, const char *detail)
   add_option(dialog, ACT_HOSTS, STR_BACK_COMPUTERS, "");
 }
 
+static void open_pair_busy(ui_app_t *app)
+{
+  ui_dialog_t *dialog = open_dialog(app, ACT_HOSTS);
+  snprintf(dialog->title, sizeof(dialog->title), "%s", ui_str(STR_PAIR_BUSY));
+  snprintf(dialog->body, sizeof(dialog->body), "%s", ui_str(STR_PAIR_BUSY_BODY));
+  add_option(dialog, ACT_REFRESH, STR_RETRY, "");
+  add_option(dialog, ACT_HOSTS, STR_BACK_COMPUTERS, "");
+}
+
 static void ask_remove_host(ui_app_t *app, int index)
 {
   app->edited_host = index;
@@ -469,6 +481,7 @@ static void run_action(ui_app_t *app, ui_action_t action)
   case ACT_RESET_KEYS:
     app->request = new_request(app);
     app->backend->reset_keys(app->request);
+    app->busy = true;
     break;
   case ACT_SETTINGS:
     set_screen(app, SCR_SETTINGS);
@@ -492,7 +505,10 @@ static void home_input(ui_app_t *app, uint32_t pressed)
     return;
 
   int step = (pressed & UI_RIGHT ? 1 : 0) - (pressed & UI_LEFT ? 1 : 0);
-  app->selected_app = clamp(app->selected_app + step, 0, app->app_count - 1);
+  int selected = clamp(app->selected_app + step, 0, app->app_count - 1);
+  if (selected != app->selected_app)
+    app->notice[0] = '\0';
+  app->selected_app = selected;
   request_covers(app);
 
   const ui_app_entry_t *entry = &app->apps[app->selected_app];
@@ -663,6 +679,8 @@ static void keypad_input(ui_app_t *app, uint32_t pressed)
 static void dialog_input(ui_app_t *app, uint32_t pressed)
 {
   ui_dialog_t *dialog = &app->dialog;
+  if (app->busy)
+    return;
   int step = (pressed & UI_DOWN ? 1 : 0) - (pressed & UI_UP ? 1 : 0);
   dialog->selected = clamp(dialog->selected + step, 0, dialog->option_count - 1);
   if (pressed & UI_A)
@@ -816,7 +834,10 @@ static void on_connected(ui_app_t *app, ui_event_t *event)
   }
 
   if (event->status != HOST_READY) {
-    start_pairing(app);
+    if (event->current_game != 0)
+      open_pair_busy(app);
+    else
+      start_pairing(app);
     if (changed)
       save(app);
     return;
@@ -954,6 +975,12 @@ void ui_app_event(ui_app_t *app, ui_event_t *event)
   event->apps = NULL;
   event->app_count = 0;
   ui_image_free(&event->cover);
+}
+
+void ui_app_save_changes(ui_app_t *app)
+{
+  if (app->settings_changed)
+    save(app);
 }
 
 bool ui_app_take_dirty(ui_app_t *app)
