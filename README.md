@@ -1,5 +1,108 @@
 # Moonlight Wii U
 
+This is a fork of [Moonlight Wii U](https://github.com/GaryOderNichts/moonlight-wiiu) by [GaryOderNichts](https://github.com/GaryOderNichts). It adds an interface to choose applications and to change every setting on the console, without editing `moonlight.conf` on a PC.
+
+**All credit for Moonlight Wii U goes to [GaryOderNichts](https://github.com/GaryOderNichts)**, who ported Moonlight to the Wii U and wrote the video, sound and input code which this version builds upon. If you like it, please support the [original project](https://github.com/GaryOderNichts/moonlight-wiiu).
+
+Thanks also to the [Moonlight](https://github.com/moonlight-stream) team for [Moonlight Embedded](https://github.com/moonlight-stream/moonlight-embedded) and [moonlight-common-c](https://github.com/moonlight-stream/moonlight-common-c), and to everyone who contributed to these projects. Like the original, this version is licensed under the [GPLv3](LICENSE).
+
+This is an unofficial version. Please report problems with it [here](https://github.com/cassiojsl/moonlight-wiiu) and not to the original project.
+
+## Screens
+
+| | |
+|---|---|
+| ![Start screen with the applications of the PC](images/start.png) | ![Searching the network](images/search.png) |
+| Choose an application | Search the network |
+| ![Pairing with a PIN](images/pairing.png) | ![List of computers](images/computers.png) |
+| Pair with a PIN | Saved computers |
+| ![Menu during the stream](images/menu.png) | ![Error with a suggestion](images/error.png) |
+| Menu during the stream (HOME) | Errors suggest what to do |
+| ![Video settings](images/settings-video.png) | ![Session settings](images/settings-session.png) |
+| Video settings | Session settings |
+
+The names are examples, and the font on the console looks a little different.
+
+## What is different
+
+The stream itself still works like in the original. This version changes what happens around it:
+
+* **Choose what to stream**: the start screen shows the applications of the PC with their covers, so nothing depends on an application called "Steam" anymore.
+* **Find PCs automatically**: search the network instead of typing an IP address. Up to 16 PCs can be saved.
+* **All settings on the console**: the SD card stays in the Wii U, and changes can be tried right away.
+* **Menu during the stream**: press HOME to go back to the stream or to end it.
+* **Errors which help**: they explain what happened, and a stream which fails can start again by itself.
+* **Sound where you want it**: on the TV, the GamePad or both.
+* **English and Portuguese**, depending on the language of the console.
+
+### More options
+
+* No video on the GamePad, for playing only on the TV
+* Touch sensitivity
+* Full or limited color range
+* Port of the PC, for when it was changed in Sunshine
+* View only, without sending any input
+* Limit for the number of applications shown
+* Start again after an error and animations, both can be turned off
+
+### Fixes
+
+* **No video after connecting a second time**: the frame counters start over with every stream.
+* **Torn pictures**: a frame isn't overwritten anymore while it is being drawn.
+* **Rough picture on the GamePad**: the video is smoothed when it is scaled down.
+* **Washed out colors**: the PC is asked for the full color range by default, which is what the console expects.
+* **Names with spaces**: applications like "Steam Big Picture" work in `moonlight.conf`.
+* **Pairing**: the keys are kept when the PC doesn't answer in time.
+
+### What stays the same
+
+* Existing `moonlight.conf` files keep working, and the file can still be edited on a PC.
+* The Wii U decodes H.264 only, so there is no HDR, HEVC or AV1.
+* A good network is still the most important thing for a stable stream.
+
+## Quick start
+
+> :information_source: A Wii U LAN Adapter is recommended!
+
+1. [Build](#building-from-source) `moonlight.wuhb` and copy it to `sd:/wiiu/apps/moonlight`. The releases of the original project don't contain this interface.
+2. Make sure that [Sunshine](https://github.com/LizardByte/Sunshine) is running and that the PC and the Wii U are on the same network.
+3. Start Moonlight. It searches the network, choose your PC once it shows up. If it isn't found, enter its IP address.
+4. Enter the PIN shown on the Wii U on your PC. In Sunshine, open the configuration page and go to the PIN tab.
+5. Choose an application and press A.
+
+## Buttons
+
+| Button | Start screen |
+|---|---|
+| A | Start the application |
+| Y | Make it the default application |
+| X | Computers |
+| + | Settings |
+| - | Close Moonlight |
+
+HOME opens the menu during the stream. The interface also works with the touch screen, Wii U Pro Controllers and Classic Controllers (Pro).
+
+## Troubleshooting
+
+* **The stream disconnects or stutters**: start with 480p, 30 fps and 1.5 Mbps in the video settings, then slowly increase the bitrate until the stream is no longer stable.
+* **The picture looks washed out**: set the color range in the video settings to full, which is the default.
+* **Pairing doesn't work anymore**: use "Reset pairing" in the connection settings. Every PC has to be paired again afterwards.
+* **It says that an application is still open on the PC**: Sunshine doesn't always notice when a game is closed. Set "If another app is open" in the session settings to "Close it".
+* **Moonlight freezes or shows an error**: attach `log.txt` and `log-old.txt` from `sd:/wiiu/apps/moonlight` when reporting it.
+
+## Running the tests
+
+The configuration and the interface can be tested on Linux. This needs gcc, make, pkg-config, freetype, libpng, expat and the DejaVu fonts.  
+Run `make -C tests/host`. The screens are written to `tests/host/out/screens`.
+
+---
+
+# Original README
+
+*Below is the README of the original project, unchanged. Where it describes editing `moonlight.conf` or the application "Steam", the interface of this version does that for you.*
+
+# Moonlight Wii U
+
 Moonlight Wii U is a port of [Moonlight Embedded](https://github.com/moonlight-stream/moonlight-embedded), which is an open source client for [Sunshine](https://github.com/LizardByte/Sunshine) and NVIDIA GameStream. Moonlight allows you to stream your full collection of games and applications from your PC to other devices to play them remotely.
 
 ## Quick Start
@@ -7,29 +110,22 @@ Moonlight Wii U is a port of [Moonlight Embedded](https://github.com/moonlight-s
 > :information_source: A Wii U LAN Adapter is recommended!
 
 * Grab the latest version from the [releases page](https://github.com/GaryOderNichts/moonlight-wiiu/releases) and extract it to the root of your SD Card.
+* Enter the IP of your Sunshine/GFE server in the `moonlight.conf` file located at `sd:/wiiu/apps/moonlight`.
 * Ensure your Sunshine/GFE server and Wii U are on the same network.
 * If using GFE, turn on Shield Streaming in the GFE settings.
-* Start Moonlight on the Wii U. It searches your network, choose your PC once it shows up. If it isn't found, enter its IP address.
-* Enter the PIN shown on the Wii U on your PC. In Sunshine, open the configuration page and go to the PIN tab.
-* Choose an application and press A.
-* Press HOME to open the menu, where you can go back to the stream or end it.
+* Pair Moonlight Wii U with the server.
+* Accept the pairing confirmation on your PC.
+* Connect to the server with Moonlight Wii U.
 * Play games!
 
-## Using the interface
+## Configuration
 
-The interface works with the buttons of the GamePad, the touch screen, Wii U Pro Controllers and Classic Controllers (Pro). It is available in English and Portuguese and follows the language of the console.
-
-* **Start screen**: lists the applications of the PC. The default application or the last used one is already selected. Press Y to make the selected application the default and - to close Moonlight.
-* **Computers** (X): search the network, add, edit and remove up to 16 PCs. The search finds PCs which use the default port. The port only needs to be changed if you changed it in Sunshine.
-* **Settings** (+): video, audio, controls, connection and session. Press Y to restore the defaults of a section.
-
-## Configuration file
-
-Everything in the settings is stored in the `moonlight.conf` file located at `sd:/wiiu/apps/moonlight`. Existing files keep working and you can still edit the file on your PC. Comments and unknown options stay in place when Moonlight saves.
+You can configure all of the documented settings in the `moonlight.conf` file located at `sd:/wiiu/apps/moonlight`.  
+Note that a lot of option are commented out by default, to edit them you need to remove the `#` in front of them.
 
 ## Supported controllers
 
-* Gamepad (can be disabled in the controls settings).
+* Gamepad (can be disabled with the `disable_gamepad` option).
 * Up to 4 Wii U Pro Controllers and Wii Classic Controllers (Pro).  
   The Gamepad needs to be disabled to use the 4th controller.
 
@@ -38,17 +134,25 @@ Everything in the settings is stored in the `moonlight.conf` file located at `sd
 Verify that you've installed [Nefarius Virtual Gamepad](https://github.com/nefarius/ViGEmBus/releases/latest) and restarted your PC after the installation.
 
 ### The stream disconnects frequently/immediately
-Depending on your network connection you need to find a stable bitrate and resolution in the video settings.
-Start with 480p, 30 fps and 1.5 Mbps, then slowly increase the bitrate until the stream is no longer stable.
+Depending on your network connection you need to adjust the configuration to find a stable bitrate and resolution.
+Try something like this to get started:
+```
+width = 854
+height = 480
+fps = 30
+```
+```
+bitrate = 1500
+```
+Then slowly increase the bitrate until the stream is no longer stable.
 
-### The picture looks washed out
-Make sure that the color range in the video settings is set to full, which is the default.
-
-### Moonlight freezes or shows an error
-Moonlight writes a short log to `log.txt` in `sd:/wiiu/apps/moonlight`. The log of the previous start is kept as `log-old.txt`. Attach both when reporting a problem.
-
-### Pairing doesn't work anymore
-Use "Reset pairing" in the connection settings. Every PC has to be paired again afterwards.
+### Can't find app Steam
+Moonlight Wii U tries to start the app "Steam" by default, but sunshine does not have a default Application called "Steam".  
+You can either rename the app in the `moonlight.conf` to
+```
+app = Steam Big Picture
+```
+which is a default option in sunshine or add a new application called "Steam" in the sunshine configuration.
 
 ## See also
 
@@ -67,8 +171,4 @@ Run `make` to build moonlight.
 ### Using docker
 You can also build moonlight-wiiu using the provided Dockerfile.  
 Use `docker build -t moonlightbuilder .` to build the container.  
-Then use `docker run -it --rm -v ${PWD}:/project moonlightbuilder make` to build moonlight.
-
-### Running the tests
-The configuration and the interface can be tested on Linux. This needs gcc, make, pkg-config, freetype, libpng, expat and the DejaVu fonts.  
-Run `make -C tests/host`. The screens are written to `tests/host/out/screens`.
+Then use `docker run -it --rm -v ${PWD}:/project moonlightbuilder make` to build moonlight.  
