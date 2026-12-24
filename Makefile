@@ -29,6 +29,7 @@ include $(DEVKITPRO)/wut/share/wut_rules
 TARGET		:=	moonlight
 BUILD		:=	build
 SOURCES		:=	src \
+				src/ui \
 				src/wiiu \
 				libgamestream \
 				third_party/moonlight-common-c/src \
@@ -38,7 +39,9 @@ SOURCES		:=	src \
 				third_party/libuuid \
 				third_party/uuidstr
 DATA		:=	data
-INCLUDES	:=	src/wiiu \
+INCLUDES	:=	src \
+				src/ui \
+				src/wiiu \
 				libgamestream \
 				third_party/moonlight-common-c/src \
 				third_party/moonlight-common-c/reedsolomon \

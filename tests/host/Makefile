@@ -6,12 +6,13 @@ CFLAGS  := -std=gnu11 -g -O1 -Wall -Wextra -Wno-unused-parameter -Werror \
            -fsanitize=address,undefined -fno-sanitize-recover=all \
            -I$(ROOT)/src -I$(ROOT)/src/ui -I$(ROOT)/src/wiiu -I. \
            -isystem $(ROOT)/third_party/moonlight-common-c/src $(shell pkg-config --cflags $(PKGS))
-LDLIBS  := $(shell pkg-config --libs $(PKGS)) -lm
+LDLIBS  := $(shell pkg-config --libs $(PKGS)) -lz -lm
 
-TESTS   := test_conf test_frame_queue
+TESTS   := test_conf test_frame_queue test_canvas
 
 test_conf_SRC := $(ROOT)/src/conf_store.c
 test_frame_queue_SRC := $(ROOT)/src/wiiu/frame_queue.c
+test_canvas_SRC := $(ROOT)/src/ui/ui_canvas.c $(ROOT)/src/ui/ui_image.c
 
 .PHONY: all
 all: $(TESTS:%=run-%)
