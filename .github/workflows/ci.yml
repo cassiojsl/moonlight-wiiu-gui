@@ -3,6 +3,18 @@ name: CI
 on: [push, pull_request]
 
 jobs:
+  host-tests:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        submodules: recursive
+    - name: install dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y libfreetype-dev libpng-dev libexpat1-dev fonts-dejavu-core
+    - name: run tests
+      run: make -C tests/host
   build-binary:
     runs-on: ubuntu-latest
     steps:

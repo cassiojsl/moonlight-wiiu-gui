@@ -7,22 +7,29 @@ Moonlight Wii U is a port of [Moonlight Embedded](https://github.com/moonlight-s
 > :information_source: A Wii U LAN Adapter is recommended!
 
 * Grab the latest version from the [releases page](https://github.com/GaryOderNichts/moonlight-wiiu/releases) and extract it to the root of your SD Card.
-* Enter the IP of your Sunshine/GFE server in the `moonlight.conf` file located at `sd:/wiiu/apps/moonlight`.
 * Ensure your Sunshine/GFE server and Wii U are on the same network.
 * If using GFE, turn on Shield Streaming in the GFE settings.
-* Pair Moonlight Wii U with the server.
-* Accept the pairing confirmation on your PC.
-* Connect to the server with Moonlight Wii U.
+* Start Moonlight on the Wii U and enter the IP address of your PC.
+* Enter the PIN shown on the Wii U on your PC. In Sunshine, open the configuration page and go to the PIN tab.
+* Choose an application and press A.
+* Hold HOME for 3 seconds to stop streaming.
 * Play games!
 
-## Configuration
+## Using the interface
 
-You can configure all of the documented settings in the `moonlight.conf` file located at `sd:/wiiu/apps/moonlight`.  
-Note that a lot of option are commented out by default, to edit them you need to remove the `#` in front of them.
+The interface works with the buttons of the GamePad, the touch screen, Wii U Pro Controllers and Classic Controllers (Pro). It is available in English and Portuguese and follows the language of the console.
+
+* **Start screen**: lists the applications of the PC. The default application or the last used one is already selected. Press Y to make the selected application the default.
+* **Computers** (X): add, edit and remove up to 16 PCs. The port only needs to be changed if you changed it in Sunshine.
+* **Settings** (+): video, audio, controls, connection and session. Press Y to restore the defaults of a section.
+
+## Configuration file
+
+Everything in the settings is stored in the `moonlight.conf` file located at `sd:/wiiu/apps/moonlight`. Existing files keep working and you can still edit the file on your PC. Comments and unknown options stay in place when Moonlight saves.
 
 ## Supported controllers
 
-* Gamepad (can be disabled with the `disable_gamepad` option).
+* Gamepad (can be disabled in the controls settings).
 * Up to 4 Wii U Pro Controllers and Wii Classic Controllers (Pro).  
   The Gamepad needs to be disabled to use the 4th controller.
 
@@ -31,25 +38,14 @@ Note that a lot of option are commented out by default, to edit them you need to
 Verify that you've installed [Nefarius Virtual Gamepad](https://github.com/nefarius/ViGEmBus/releases/latest) and restarted your PC after the installation.
 
 ### The stream disconnects frequently/immediately
-Depending on your network connection you need to adjust the configuration to find a stable bitrate and resolution.
-Try something like this to get started:
-```
-width = 854
-height = 480
-fps = 30
-```
-```
-bitrate = 1500
-```
-Then slowly increase the bitrate until the stream is no longer stable.
+Depending on your network connection you need to find a stable bitrate and resolution in the video settings.
+Start with 480p, 30 fps and 1.5 Mbps, then slowly increase the bitrate until the stream is no longer stable.
 
-### Can't find app Steam
-Moonlight Wii U tries to start the app "Steam" by default, but sunshine does not have a default Application called "Steam".  
-You can either rename the app in the `moonlight.conf` to
-```
-app = Steam Big Picture
-```
-which is a default option in sunshine or add a new application called "Steam" in the sunshine configuration.
+### The picture looks washed out
+Try the full color range in the video settings.
+
+### Pairing doesn't work anymore
+Use "Reset pairing" in the connection settings. Every PC has to be paired again afterwards.
 
 ## See also
 
@@ -68,4 +64,8 @@ Run `make` to build moonlight.
 ### Using docker
 You can also build moonlight-wiiu using the provided Dockerfile.  
 Use `docker build -t moonlightbuilder .` to build the container.  
-Then use `docker run -it --rm -v ${PWD}:/project moonlightbuilder make` to build moonlight.  
+Then use `docker run -it --rm -v ${PWD}:/project moonlightbuilder make` to build moonlight.
+
+### Running the tests
+The configuration and the interface can be tested on Linux. This needs gcc, make, pkg-config, freetype, libpng, expat and the DejaVu fonts.  
+Run `make -C tests/host`. The screens are written to `tests/host/out/screens`.
