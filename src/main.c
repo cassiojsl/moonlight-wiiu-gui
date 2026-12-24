@@ -23,14 +23,13 @@
 #include "version.h"
 #include "wiiu/backend.h"
 #include "wiiu/log.h"
+#include "wiiu/watchdog.h"
 #include "wiiu/wiiu.h"
 
 #include <SDL2/SDL.h>
 
 #include <coreinit/exit.h>
 #include <coreinit/memory.h>
-#include <coreinit/thread.h>
-#include <coreinit/time.h>
 #include <coreinit/userconfig.h>
 #include <gx2/event.h>
 #include <whb/gfx.h>
@@ -160,27 +159,9 @@ static void run(void) {
   }
 }
 
-static OSThread watchdog;
-static uint8_t watchdog_stack[16 * 1024] __attribute__((aligned(16)));
-static volatile bool cleaned_up;
-
-// The Wii U Menu can't appear before this program is gone, so don't let anything hold it up
-static int watchdog_thread(int argc, const char **argv) {
-  OSSleepTicks(OSSecondsToTicks(5));
-  if (!cleaned_up)
-    wiiu_log("Closing takes too long, stopping");
-  _Exit(0);
-  return 0;
-}
-
-static void start_watchdog(void) {
-  if (OSCreateThread(&watchdog, watchdog_thread, 0, NULL, watchdog_stack + sizeof(watchdog_stack),
-                     sizeof(watchdog_stack), 8, OS_THREAD_ATTRIB_AFFINITY_CPU2 | OS_THREAD_ATTRIB_DETACHED))
-    OSResumeThread(&watchdog);
-}
-
 int main(int argc, char* argv[]) {
   wiiu_proc_init();
+  wiiu_watchdog_init();
 
 #ifdef DEBUG
   Debug_Init();
@@ -219,6 +200,11 @@ int main(int argc, char* argv[]) {
       wiiu_log("Closing by the menu");
       network_done = wiiu_backend_fini();
       wiiu_log("Network finished: %d", network_done);
+      if (network_done) {
+        SDL_QuitSubSystem(SDL_INIT_AUDIO);
+        wiiu_log("Sound finished");
+      }
+      wiiu_watchdog_arm(5);
       wiiu_proc_stop_running();
       while (wiiu_proc_running())
         wiiu_present(ui_canvas_pixels(), false);
@@ -231,7 +217,7 @@ int main(int argc, char* argv[]) {
   }
 
   wiiu_log("Closing");
-  start_watchdog();
+  wiiu_watchdog_arm(5);
   if (streaming && !paused)
     stop_input_thread();
   if (!network_done || !wiiu_backend_fini()) {
@@ -251,7 +237,6 @@ int main(int argc, char* argv[]) {
   wiiu_log("Closing the graphics");
   WHBGfxShutdown();
   wiiu_log("Closed");
-  cleaned_up = true;
   wiiu_proc_shutdown();
 
   return 0;

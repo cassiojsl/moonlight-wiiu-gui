@@ -2,6 +2,8 @@
 // we need to use a custom one to handle home button input properly
 
 #include "wiiu.h"
+#include "log.h"
+#include "watchdog.h"
 
 #include <coreinit/foreground.h>
 #include <coreinit/title.h>
@@ -15,6 +17,7 @@
 #define MII_MAKER_EUR_TITLE_ID (0x000500101004A200)
 
 static int running = 0;
+static int closing = 0;
 static int fromHBL = 0;
 static int homeEnabled = 1;
 static void (*leaveCallback)(void) = NULL;
@@ -73,16 +76,24 @@ int wiiu_proc_running(void)
 {
     ProcUIStatus status;
 
-    status = ProcUIProcessMessages(TRUE);
-    if (status == PROCUI_STATUS_EXITING) {
-        running = false;
-    }
-    else if (status == PROCUI_STATUS_RELEASE_FOREGROUND) {
+    // Nothing may be drawn between releasing the screen and getting it back, so don't return in the meantime
+    while ((status = ProcUIProcessMessages(TRUE)) == PROCUI_STATUS_RELEASE_FOREGROUND) {
+        wiiu_log("Asked to release the screen");
+        wiiu_watchdog_arm(5);
         // The program could be closed without coming back
         if (leaveCallback) {
             leaveCallback();
         }
         ProcUIDrawDoneRelease();
+        wiiu_log("Screen released");
+        // Could stay in the background for as long as the user wants, unless the program is closing
+        if (!closing) {
+            wiiu_watchdog_disarm();
+        }
+    }
+    if (status == PROCUI_STATUS_EXITING) {
+        wiiu_log("Asked to exit");
+        running = false;
     }
 
     if (!running) {
@@ -102,6 +113,7 @@ void wiiu_proc_set_leave_callback(void (*callback)(void))
 
 void wiiu_proc_stop_running(void)
 {
+    closing = 1;
     if (fromHBL) {
         running = false;
     }
