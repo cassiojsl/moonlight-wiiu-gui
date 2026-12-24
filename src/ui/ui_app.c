@@ -8,6 +8,8 @@
 #include <string.h>
 
 #define COVER_DISTANCE 6
+#define FADE_MS 300
+#define FADE_STEP_MS 60
 #define COVER_MAX 48
 #define SHORT_NAME 40
 
@@ -122,16 +124,43 @@ static void disconnect(ui_app_t *app)
 
 // Covers ------------------------------------------------------------------
 
+bool ui_app_shown(const ui_app_t *app, int index)
+{
+  const CONFIGURATION *config = app->config;
+  const ui_app_entry_t *entry = &app->apps[index];
+  return config->app_limit == 0 || index < config->app_limit || entry->id == app->current_game ||
+         strcmp(entry->name, config->default_app) == 0 || strcmp(entry->name, config->last_app) == 0;
+}
+
+int ui_app_next(const ui_app_t *app, int index, int dir)
+{
+  for (int i = index + dir; i >= 0 && i < app->app_count; i += dir) {
+    if (ui_app_shown(app, i))
+      return i;
+  }
+  return -1;
+}
+
+static void request_cover(ui_app_t *app, int index)
+{
+  if (index < 0 || app->apps[index].cover_requested)
+    return;
+  app->apps[index].cover_requested = true;
+  app->backend->fetch_cover(app->apps_request, app->apps[index].id);
+}
+
+// The closest ones first
 static void request_covers(ui_app_t *app)
 {
-  for (int distance = 0; distance <= COVER_DISTANCE; distance++) {
-    for (int side = -1; side <= 1; side += 2) {
-      int i = app->selected_app + side * distance;
-      if (i < 0 || i >= app->app_count || app->apps[i].cover_requested)
-        continue;
-      app->apps[i].cover_requested = true;
-      app->backend->fetch_cover(app->apps_request, app->apps[i].id);
-    }
+  if (app->app_count == 0)
+    return;
+  int left = app->selected_app, right = app->selected_app;
+  request_cover(app, app->selected_app);
+  for (int distance = 1; distance <= COVER_DISTANCE; distance++) {
+    left = left < 0 ? -1 : ui_app_next(app, left, -1);
+    right = right < 0 ? -1 : ui_app_next(app, right, 1);
+    request_cover(app, left);
+    request_cover(app, right);
   }
 }
 
@@ -142,6 +171,7 @@ static void store_cover(ui_app_t *app, int id, ui_image_t *cover)
     ui_app_entry_t *entry = &app->apps[i];
     if (entry->id == id && entry->cover.px == NULL) {
       entry->cover = *cover;
+      entry->cover_opacity = 0;
       cover->px = NULL;
     }
     if (entry->cover.px != NULL) {
@@ -329,6 +359,9 @@ void ui_app_ask_reset_keys(ui_app_t *app)
 static void open_home(ui_app_t *app)
 {
   set_screen(app, SCR_HOME);
+  // The limit could have changed
+  if (app->app_count > 0 && !ui_app_shown(app, app->selected_app))
+    app->selected_app = 0;
   request_covers(app);
 }
 
@@ -528,7 +561,9 @@ static void home_input(ui_app_t *app, uint32_t pressed)
     return;
 
   int step = (pressed & UI_RIGHT ? 1 : 0) - (pressed & UI_LEFT ? 1 : 0);
-  int selected = clamp(app->selected_app + step, 0, app->app_count - 1);
+  int selected = step != 0 ? ui_app_next(app, app->selected_app, step) : app->selected_app;
+  if (selected < 0)
+    selected = app->selected_app;
   if (selected != app->selected_app)
     app->notice[0] = '\0';
   app->selected_app = selected;
@@ -1122,4 +1157,20 @@ void ui_app_pause(ui_app_t *app)
   snprintf(dialog->body, sizeof(dialog->body), "%s", ui_str(STR_PAUSED_BODY));
   add_option(dialog, ACT_RESUME, STR_RESUME, "");
   add_option(dialog, ACT_END_STREAM, STR_END_STREAM, "");
+}
+
+bool ui_app_tick(ui_app_t *app, unsigned elapsed_ms)
+{
+  bool changed = false;
+  // Loading something or drawing can take a while, the fade shouldn't be over because of that
+  int step = (int) (elapsed_ms > FADE_STEP_MS ? FADE_STEP_MS : elapsed_ms) * 255 / FADE_MS;
+  for (int i = 0; i < app->app_count; i++) {
+    ui_app_entry_t *entry = &app->apps[i];
+    entry->cover_changed = entry->cover.px != NULL && entry->cover_opacity < 255;
+    if (!entry->cover_changed)
+      continue;
+    entry->cover_opacity = clamp(entry->cover_opacity + (step > 0 ? step : 1), 0, 255);
+    changed = true;
+  }
+  return changed;
 }

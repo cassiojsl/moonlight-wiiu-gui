@@ -56,6 +56,7 @@ typedef struct _CONFIGURATION {
   int debug_level;
   bool localaudio;
   audio_outputs audio_output;
+  int app_limit; // on the start screen, 0 for all
   bool quitappafter;
   bool viewonly;
   bool autostream;

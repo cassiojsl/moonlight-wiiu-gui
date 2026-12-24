@@ -51,6 +51,8 @@ typedef struct {
   char name[128];
   ui_image_t cover;
   bool cover_requested;
+  int cover_opacity; // 0 to 255, a new cover fades in
+  bool cover_changed; // by the last tick
 } ui_app_entry_t;
 
 typedef enum {
@@ -226,6 +228,14 @@ void ui_app_pause(ui_app_t *app);
 void ui_app_save_changes(ui_app_t *app);
 // Returns true if the screen has to be drawn again
 bool ui_app_take_dirty(ui_app_t *app);
+
+// Continues the fading of covers, returns true if one of them changed
+bool ui_app_tick(ui_app_t *app, unsigned elapsed_ms);
+
+// The apps on the start screen: the first ones up to the limit and the default, the last used and the open one
+bool ui_app_shown(const ui_app_t *app, int index);
+// The next one in the direction, -1 if there is none
+int ui_app_next(const ui_app_t *app, int index, int dir);
 
 // Called while drawing
 void ui_app_add_area(ui_app_t *app, ui_rect_t rect, int item, uint32_t button);

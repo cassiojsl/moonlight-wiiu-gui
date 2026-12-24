@@ -67,6 +67,33 @@ static void home(int current_game) {
                     .app_count = 6, .current_game = current_game});
 }
 
+// The quick drawing while covers fade in has to match the complete one
+static void fading(void) {
+  static uint8_t quick[UI_W * UI_H * 4];
+  home(0);
+  press(UI_RIGHT);
+  for (int id = 1; id <= 5; id++) {
+    uint8_t *px = malloc(20 * 30 * 4);
+    for (int i = 0; i < 20 * 30; i++) {
+      px[i * 4] = i % 20 * 12;
+      px[i * 4 + 1] = i / 20 * 8;
+      px[i * 4 + 2] = id * 50;
+      px[i * 4 + 3] = 255;
+    }
+    send((ui_event_t){.type = EV_COVER, .request = fake.cover_request, .value = id, .cover = {px, 20, 30}});
+  }
+  ui_draw(&app);
+  for (int step = 0; ui_app_tick(&app, 60); step++) {
+    ui_draw_fading(&app);
+    memcpy(quick, ui_canvas_pixels(), sizeof(quick));
+    ui_draw(&app);
+    CHECK(memcmp(quick, ui_canvas_pixels(), sizeof(quick)) == 0);
+    if (step == 1)
+      shot("x30-cover-fading");
+  }
+  shot("x31-covers");
+}
+
 static void statuses(void) {
   send((ui_event_t){.type = EV_PROBED, .request = fake.probe_request, .value = 0, .status = HOST_READY});
   send((ui_event_t){.type = EV_PROBED, .request = fake.probe_request, .value = 1, .status = HOST_NEEDS_PAIRING});
@@ -107,6 +134,7 @@ static void approved_screens(void) {
   send((ui_event_t){.type = EV_STAGE, .value = 5});
   shot("5-conectando");
 
+  fading();
   settings(SEC_VIDEO, 2, "6-config-video");
   settings(SEC_AUDIO, 0, "7-config-audio");
   settings(SEC_CONTROLS, 2, "8-config-controles");

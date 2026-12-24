@@ -145,6 +145,8 @@ typedef enum { LANG_EN, LANG_PT, LANG_COUNT } ui_lang_t;
   X(STR_FULL, "Full", "Completa") \
   X(STR_GAMEPAD_VIDEO, "Video on the GamePad", "Vídeo no GamePad") \
   X(STR_GAMEPAD_VIDEO_HELP, "Turn off to play only on the TV", "Desligue para jogar só pela TV") \
+  X(STR_LAN_TIP, "Tip: for a steadier picture, connect the Wii U by cable with a USB LAN adapter (Ethernet) instead of Wi-Fi.", \
+    "Dica: para uma imagem mais estável, ligue o Wii U por cabo com o adaptador de rede USB (Ethernet) em vez do Wi-Fi.") \
   X(STR_VIDEO_TIP, "Recommended starting point: 720p, 30 fps and 5 Mbps.", "Ponto de partida recomendado: 720p, 30 fps e 5 Mbps.") \
   X(STR_AUDIO_OUTPUT, "Sound output", "Saída de som") \
   X(STR_AUDIO_OUTPUT_HELP, "Where the sound of the game plays", "Onde o som do jogo toca") \
@@ -186,6 +188,9 @@ typedef enum { LANG_EN, LANG_PT, LANG_COUNT } ui_lang_t;
   X(STR_DEFAULT_APP, "Default application", "Aplicativo padrão") \
   X(STR_DEFAULT_APP_HELP, "Already selected on the start screen", "Já vem selecionado na tela inicial") \
   X(STR_LAST_USED, "Last used", "Último usado") \
+  X(STR_APP_LIMIT, "Applications shown", "Aplicativos mostrados") \
+  X(STR_APP_LIMIT_HELP, "Default, last used and open ones always appear", "O padrão, o último usado e o aberto sempre aparecem") \
+  X(STR_ALL, "All", "Todos") \
   X(STR_AUTOSTREAM, "Start on its own", "Iniciar sozinho") \
   X(STR_AUTOSTREAM_HELP, "Opens the default application when Moonlight starts", "Abre o aplicativo padrão ao abrir o Moonlight") \
   X(STR_QUIT_AFTER, "Close the app when leaving", "Fechar o app ao sair") \

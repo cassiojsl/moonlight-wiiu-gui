@@ -25,6 +25,7 @@ typedef enum {
   KEY_VIEWONLY,
   KEY_REMOTE,
   KEY_PACKETSIZE,
+  KEY_APP_LIMIT,
   KEY_APP,
   KEY_AUTOSTREAM,
   KEY_QUITAPPAFTER,
@@ -50,6 +51,7 @@ static const char *const key_names[KEY_COUNT] = {
   [KEY_VIEWONLY] = "viewonly",
   [KEY_REMOTE] = "remote",
   [KEY_PACKETSIZE] = "packetsize",
+  [KEY_APP_LIMIT] = "app_limit",
   [KEY_APP] = "app",
   [KEY_AUTOSTREAM] = "autostream",
   [KEY_QUITAPPAFTER] = "quitappafter",
@@ -212,6 +214,9 @@ static void set_value(PCONFIGURATION config, conf_key_t key, const char *value) 
     else if (strcasecmp(value, "touchscreen") == 0)
       config->mouse_mode = MOUSE_MODE_TOUCHSCREEN;
     break;
+  case KEY_APP_LIMIT:
+    parse_int(value, 0, 1000, &config->app_limit);
+    break;
   case KEY_TOUCH_SENSITIVITY:
     parse_int(value, 25, 300, &config->touch_sensitivity);
     break;
@@ -275,6 +280,10 @@ static void format_value(const CONFIGURATION *config, conf_key_t key, char out[V
   case KEY_PACKETSIZE:
     is_number = true;
     number = config->stream.packetSize;
+    break;
+  case KEY_APP_LIMIT:
+    is_number = true;
+    number = config->app_limit;
     break;
   case KEY_TOUCH_SENSITIVITY:
     is_number = true;

@@ -26,7 +26,7 @@
 #include "wiiu/watchdog.h"
 #include "wiiu/wiiu.h"
 
-#include <SDL2/SDL.h>
+#include <coreinit/time.h>
 
 #include <coreinit/exit.h>
 #include <coreinit/memory.h>
@@ -124,6 +124,7 @@ static void save_changes(void) {
 }
 
 static void run(void) {
+  OSTime last_tick = OSGetTime();
   while (wiiu_proc_running()) {
     wiiu_audio_update();
     handle_events();
@@ -153,9 +154,15 @@ static void run(void) {
     wiiu_input_configure(&config);
     wiiu_stream_set_gamepad_video(config.gamepad_video);
 
+    OSTime now = OSGetTime();
+    bool fading = ui_app_tick(&app, (unsigned) OSTicksToMilliseconds(now - last_tick)) && app.screen == SCR_HOME;
+    last_tick = now;
     bool changed = ui_app_take_dirty(&app);
     if (changed)
       ui_draw(&app);
+    else if (fading)
+      ui_draw_fading(&app);
+    changed |= fading;
     wiiu_present(ui_canvas_pixels(), changed);
   }
 }

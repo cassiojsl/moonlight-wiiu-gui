@@ -162,7 +162,7 @@ void ui_outline(ui_rect_t rect, int radius, int width, ui_color_t color)
   }
 }
 
-void ui_draw_image(ui_rect_t dst, const ui_image_t *image)
+void ui_draw_image(ui_rect_t dst, const ui_image_t *image, int opacity)
 {
   if (dst.w <= 0 || dst.h <= 0 || image->px == NULL)
     return;
@@ -188,7 +188,7 @@ void ui_draw_image(ui_rect_t dst, const ui_image_t *image)
         v[i] = ((a[i] * (256 - fx) + b[i] * fx) * (256 - fy) +
                 (d[i] * (256 - fx) + e[i] * fx) * fy) >> 16;
       float coverage = rounded_coverage(dst, IMAGE_RADIUS, x, y);
-      blend(pixels + (y * UI_W + x) * 4, (ui_color_t){v[0], v[1], v[2], v[3]}, to_alpha(coverage));
+      blend(pixels + (y * UI_W + x) * 4, (ui_color_t){v[0], v[1], v[2], v[3]}, to_alpha(coverage) * opacity / 255);
     }
   }
 }

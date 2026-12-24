@@ -52,8 +52,8 @@ static void test_clip(void) {
   ui_text(1270, 725, 40, WHITE, 5000, "Moonlight");
   uint8_t px[4 * 4 * 4] = {0};
   ui_image_t image = {px, 4, 4};
-  ui_draw_image((ui_rect_t){-10, -10, 40, 40}, &image);
-  ui_draw_image((ui_rect_t){1270, 710, 40, 40}, &image);
+  ui_draw_image((ui_rect_t){-10, -10, 40, 40}, &image, 255);
+  ui_draw_image((ui_rect_t){1270, 710, 40, 40}, &image, 255);
   check_color(1279, 719, 255, 255, 255);
 }
 
@@ -143,7 +143,7 @@ static void test_png(void) {
     CHECK_INT(image.px[i * 4 + 3], 255);
   }
   ui_clear(BLACK);
-  ui_draw_image((ui_rect_t){100, 100, 200, 300}, &image);
+  ui_draw_image((ui_rect_t){100, 100, 200, 300}, &image, 255);
   check_color(200, 250, 200, 100, 50);
   ui_image_free(&image);
   CHECK(image.px == NULL);

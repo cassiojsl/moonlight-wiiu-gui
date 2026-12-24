@@ -573,6 +573,65 @@ static void test_many_apps(void) {
   CHECK(fake.covers > 306); // evicted covers are loaded again
 }
 
+static void test_cover_fades_in(void) {
+  begin_home(0);
+  CHECK(!ui_app_tick(&app, 20));
+  send((ui_event_t){.type = EV_COVER, .request = fake.cover_request, .value = 100, .cover = {malloc(16), 2, 2}});
+  CHECK_INT(app.apps[0].cover_opacity, 0);
+  CHECK(ui_app_tick(&app, 100));
+  CHECK(app.apps[0].cover_opacity > 0 && app.apps[0].cover_opacity < 255);
+  for (int i = 0; i < 10; i++)
+    ui_app_tick(&app, 100);
+  CHECK_INT(app.apps[0].cover_opacity, 255);
+  CHECK(!ui_app_tick(&app, 20));
+  // A long wait isn't part of the fade
+  send((ui_event_t){.type = EV_COVER, .request = fake.cover_request, .value = 101, .cover = {malloc(16), 2, 2}});
+  CHECK(ui_app_tick(&app, 60000));
+  CHECK(app.apps[1].cover_opacity < 255);
+}
+
+static void begin_limited(int limit, const char *last, int current_game) {
+  begin(1);
+  config.app_limit = limit;
+  strcpy(config.last_app, last);
+  ui_app_init(&app, &config, &fake_backend);
+  send((ui_event_t){.type = EV_CONNECTED, .status = HOST_READY, .text = "PC", .current_game = current_game,
+                    .apps = make_apps(20, NULL), .app_count = 20});
+}
+
+static void test_app_limit(void) {
+  begin_limited(4, "", 0);
+  press_times(UI_RIGHT, 30);
+  CHECK_INT(app.selected_app, 3);
+  CHECK_INT(fake.covers, 4); // the hidden ones aren't loaded
+  press_times(UI_LEFT, 30);
+  CHECK_INT(app.selected_app, 0);
+  begin_limited(0, "", 0);
+  press_times(UI_RIGHT, 30);
+  CHECK_INT(app.selected_app, 19);
+}
+
+static void test_app_limit_keeps_important_apps(void) {
+  begin_limited(4, "App 10", 115);
+  CHECK_INT(app.selected_app, 10);
+  press(UI_RIGHT);
+  CHECK_INT(app.selected_app, 15);
+  press(UI_RIGHT);
+  CHECK_INT(app.selected_app, 15);
+  press_times(UI_LEFT, 2);
+  CHECK_INT(app.selected_app, 3);
+}
+
+static void test_app_limit_hides_the_selected_app(void) {
+  begin_limited(0, "", 0);
+  press_times(UI_RIGHT, 12);
+  press(UI_PLUS);
+  config.app_limit = 4;
+  press(UI_B);
+  CHECK_INT(app.screen, SCR_HOME);
+  CHECK_INT(app.selected_app, 0);
+}
+
 static void test_missing_cover_is_not_requested_again(void) {
   begin_home(0);
   CHECK_INT(fake.covers, 3);
@@ -832,6 +891,10 @@ int main(void) {
   RUN(test_empty_apps);
   RUN(test_many_apps);
   RUN(test_missing_cover_is_not_requested_again);
+  RUN(test_cover_fades_in);
+  RUN(test_app_limit);
+  RUN(test_app_limit_keeps_important_apps);
+  RUN(test_app_limit_hides_the_selected_app);
   RUN(test_hosts_limit);
   RUN(test_duplicate_host);
   RUN(test_remove_host);

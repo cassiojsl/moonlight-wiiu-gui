@@ -41,6 +41,7 @@ static void test_defaults(void) {
   CHECK_INT(c.touch_sensitivity, 100);
   CHECK(c.gamepad_video);
   CHECK_INT(c.audio_output, AUDIO_OUTPUT_BOTH);
+  CHECK_INT(c.app_limit, 0);
   CHECK_INT(c.mouse_mode, MOUSE_MODE_RELATIVE);
   CHECK_STR(c.default_app, "");
   CHECK_INT(c.host_count, 0);
@@ -125,6 +126,7 @@ static void test_roundtrip(void) {
   a.localaudio = a.quitappafter = a.viewonly = a.disable_gamepad = a.swap_buttons = a.autostream = true;
   a.mouse_mode = MOUSE_MODE_TOUCHSCREEN;
   a.touch_sensitivity = 150;
+  a.app_limit = 8;
   strcpy(a.default_app, "Steam Big Picture");
   strcpy(a.last_app, "Desktop");
   strcpy(a.last_address, "10.0.0.2");
@@ -148,6 +150,7 @@ static void test_roundtrip(void) {
   CHECK(b.localaudio && b.quitappafter && b.viewonly && b.disable_gamepad && b.swap_buttons && b.autostream);
   CHECK_INT(b.mouse_mode, MOUSE_MODE_TOUCHSCREEN);
   CHECK_INT(b.touch_sensitivity, 150);
+  CHECK_INT(b.app_limit, 8);
   CHECK_STR(b.default_app, "Steam Big Picture");
   CHECK_STR(b.last_app, "Desktop");
   CHECK_STR(b.last_address, "10.0.0.2");
