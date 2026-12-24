@@ -745,6 +745,8 @@ bool wiiu_backend_fini(void)
   while (!OSIsThreadTerminated(&thread)) {
     if (waited >= EXIT_TIMEOUT)
       return false;
+    // The thread can't close the sound without this
+    wiiu_audio_update();
     OSSleepTicks(OSMillisecondsToTicks(20));
     waited += 20;
   }

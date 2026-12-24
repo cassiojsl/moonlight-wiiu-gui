@@ -22,10 +22,15 @@
 
 #include <SDL2/SDL.h>
 #include <SDL2/SDL_audio.h>
+#include <coreinit/cache.h>
+#include <coreinit/core.h>
+#include <coreinit/event.h>
 #include <coreinit/thread.h>
+#include <sndcore2/core.h>
 #include <sndcore2/device.h>
 
 #include <stdio.h>
+#include <string.h>
 #include <opus/opus_multistream.h>
 
 static OpusMSDecoder* decoder;
@@ -42,17 +47,90 @@ void wiiu_audio_set_output(audio_outputs output)
   audioOutput = output;
 }
 
+// The sound library belongs to the core which starts it. If another one stops it, a part of it keeps
+// running and the console freezes when the program closes. Changing the affinity of a thread doesn't
+// always move it right away, so only the main thread, which never leaves its core, opens and closes the
+// device. The network thread asks for it and waits.
+enum { REQUEST_NONE, REQUEST_OPEN, REQUEST_CLOSE };
+static volatile int request;
+static OSEvent requestDone;
+static SDL_AudioSpec wanted;
+
 // SDL sends the sound to both devices, this decides which of them play it
 static void apply_output(void)
 {
-  // The sound library belongs to this core, see sdl_renderer_cleanup
-  OSThread *thread = OSGetCurrentThread();
-  uint32_t affinity = OSGetThreadAffinity(thread);
-  OSSetThreadAffinity(thread, OS_THREAD_ATTRIB_AFFINITY_CPU1);
   AXResult tv = AXSetDeviceVolume(AX_DEVICE_TYPE_TV, 0, audioOutput == AUDIO_OUTPUT_GAMEPAD ? 0 : FULL_VOLUME);
   AXResult gamepad = AXSetDeviceVolume(AX_DEVICE_TYPE_DRC, 0, audioOutput == AUDIO_OUTPUT_TV ? 0 : FULL_VOLUME);
-  OSSetThreadAffinity(thread, affinity);
   wiiu_log("Sound output %d, TV: %d, GamePad: %d", audioOutput, (int) tv, (int) gamepad);
+}
+
+void wiiu_audio_init(void)
+{
+  OSInitEvent(&requestDone, FALSE, OS_EVENT_MODE_AUTO);
+  SDL_InitSubSystem(SDL_INIT_AUDIO);
+}
+
+void wiiu_audio_update(void)
+{
+  if (request == REQUEST_NONE)
+    return;
+  OSMemoryBarrier();
+  if (request == REQUEST_OPEN) {
+    SDL_AudioSpec have;
+    dev = SDL_OpenAudioDevice(NULL, 0, &wanted, &have, SDL_AUDIO_ALLOW_FORMAT_CHANGE);
+    if (dev == 0) {
+      wiiu_log("Failed to open the sound: %s", SDL_GetError());
+    } else {
+      apply_output();
+      SDL_PauseAudioDevice(dev, 0);  // start audio playing.
+    }
+  } else if (dev != 0) {
+    SDL_CloseAudioDevice(dev);
+    dev = 0;
+    wiiu_log("Sound closed on core %d, still on: %d", (int) OSGetCoreId(), AXIsInit());
+  }
+  OSMemoryBarrier();
+  request = REQUEST_NONE;
+  OSSignalEvent(&requestDone);
+}
+
+static void ask_main_thread(int what)
+{
+  // The other core has to see the wanted format before the request
+  OSMemoryBarrier();
+  request = what;
+  OSWaitEvent(&requestDone);
+}
+
+// The thread of the sound library is what keeps the console from closing the program
+static bool sound_thread_left(void)
+{
+  OSThreadLink link;
+  OSThread *thread = OSGetCurrentThread();
+  for (int i = 0; i < 100; i++) {
+    OSGetActiveThreadLink(thread, &link);
+    if (link.prev == NULL)
+      break;
+    thread = link.prev;
+  }
+  for (int i = 0; i < 100 && thread != NULL; i++) {
+    const char *name = OSGetThreadName(thread);
+    if (name != NULL && strstr(name, "AX IST") != NULL)
+      return true;
+    OSGetActiveThreadLink(thread, &link);
+    thread = link.next;
+  }
+  return false;
+}
+
+void wiiu_audio_fini(void)
+{
+  SDL_QuitSubSystem(SDL_INIT_AUDIO);
+  if (AXIsInit()) {
+    wiiu_log("The sound was still on");
+    AXQuit();
+  }
+  wiiu_log("Sound thread left: %d", sound_thread_left());
 }
 
 static int sdl_renderer_init(int audioConfiguration, POPUS_MULTISTREAM_CONFIGURATION opusConfig, void* context, int arFlags) {
@@ -65,21 +143,15 @@ static int sdl_renderer_init(int audioConfiguration, POPUS_MULTISTREAM_CONFIGURA
   if (pcmBuffer == NULL)
     return -1;
 
-  SDL_AudioSpec want, have;
-  SDL_zero(want);
-  want.freq = opusConfig->sampleRate;
-  want.format = AUDIO_S16LSB;
-  want.channels = opusConfig->channelCount;
-  want.samples = 4096;
+  SDL_zero(wanted);
+  wanted.freq = opusConfig->sampleRate;
+  wanted.format = AUDIO_S16LSB;
+  wanted.channels = opusConfig->channelCount;
+  wanted.samples = 4096;
 
-  dev = SDL_OpenAudioDevice(NULL, 0, &want, &have, SDL_AUDIO_ALLOW_FORMAT_CHANGE);
-  if (dev == 0) {
-    printf("Failed to open audio: %s\n", SDL_GetError());
+  ask_main_thread(REQUEST_OPEN);
+  if (dev == 0)
     return -1;
-  } else {
-    apply_output();
-    SDL_PauseAudioDevice(dev, 0);  // start audio playing.
-  }
 
   return 0;
 }
@@ -95,16 +167,8 @@ static void sdl_renderer_cleanup() {
     pcmBuffer = NULL;
   }
 
-  if (dev != 0) {
-    // SDL opens the device on this core but doesn't take care of it when closing.
-    // Closing it on another one can freeze the console.
-    OSThread *thread = OSGetCurrentThread();
-    uint32_t affinity = OSGetThreadAffinity(thread);
-    OSSetThreadAffinity(thread, OS_THREAD_ATTRIB_AFFINITY_CPU1);
-    SDL_CloseAudioDevice(dev);
-    OSSetThreadAffinity(thread, affinity);
-    dev = 0;
-  }
+  if (dev != 0)
+    ask_main_thread(REQUEST_CLOSE);
 }
 
 static void sdl_renderer_decode_and_play_sample(char* data, int length) {

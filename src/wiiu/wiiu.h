@@ -40,6 +40,11 @@ void* get_frame(void);
 void add_frame(yuv_texture_t* msg);
 
 extern AUDIO_RENDERER_CALLBACKS audio_callbacks_wiiu;
+void wiiu_audio_init(void);
+void wiiu_audio_fini(void);
+// Opens and closes the device for the network thread. Only the main thread may call this, and has to while
+// a stream starts or ends.
+void wiiu_audio_update(void);
 void wiiu_audio_set_output(audio_outputs output);
 extern DECODER_RENDERER_CALLBACKS decoder_callbacks_wiiu;
 

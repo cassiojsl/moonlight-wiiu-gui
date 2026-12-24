@@ -125,6 +125,7 @@ static void save_changes(void) {
 
 static void run(void) {
   while (wiiu_proc_running()) {
+    wiiu_audio_update();
     handle_events();
 
     if (streaming && !paused) {
@@ -170,7 +171,7 @@ int main(int argc, char* argv[]) {
 
   WHBGfxInit();
   wiiu_setup_renderstate();
-  SDL_InitSubSystem(SDL_INIT_AUDIO);
+  wiiu_audio_init();
   wiiu_net_init();
   wiiu_input_init();
   wiiu_stream_init();
@@ -201,7 +202,7 @@ int main(int argc, char* argv[]) {
       network_done = wiiu_backend_fini();
       wiiu_log("Network finished: %d", network_done);
       if (network_done) {
-        SDL_QuitSubSystem(SDL_INIT_AUDIO);
+        wiiu_audio_fini();
         wiiu_log("Sound finished");
       }
       wiiu_watchdog_arm(5);
@@ -233,7 +234,7 @@ int main(int argc, char* argv[]) {
   wiiu_stream_fini();
   wiiu_net_shutdown();
   wiiu_log("Closing the sound");
-  SDL_QuitSubSystem(SDL_INIT_AUDIO);
+  wiiu_audio_fini();
   wiiu_log("Closing the graphics");
   WHBGfxShutdown();
   wiiu_log("Closed");
