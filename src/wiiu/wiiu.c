@@ -1,4 +1,5 @@
 #include "wiiu.h"
+#include "frame_queue.h"
 
 #include <stdlib.h>
 #include <stdio.h>
@@ -26,20 +27,13 @@ static float* drcAttribs;
 static float tvScreenSize[2];
 static float drcScreenSize[2];
 
-uint32_t currentFrame;
-uint32_t nextFrame;
-
 static OSFastMutex queueMutex;
-static yuv_texture_t* queueMessages[MAX_QUEUEMESSAGES];
-static uint32_t queueWriteIndex;
-static uint32_t queueReadIndex;
+static frame_queue_t queue;
 
 void wiiu_stream_init(uint32_t width, uint32_t height)
 {
-  currentFrame = nextFrame = 0;
-
   OSFastMutex_Init(&queueMutex, "");
-  queueReadIndex = queueWriteIndex = 0;
+  frame_queue_reset(&queue);
 
   if (!WHBGfxLoadGFDShaderGroup(&shaderGroup, 0, display_gsh)) {
     printf("Cannot load shader\n");
@@ -99,52 +93,47 @@ void wiiu_stream_draw(void)
 {
   yuv_texture_t* tex = get_frame();
   if (tex) {
-    if (++currentFrame <= nextFrame - NUM_BUFFERS) {
-      // display thread is behind decoder, skip frame
-    }
-    else {
-      WHBGfxBeginRender();
+    WHBGfxBeginRender();
 
-      // TV
-      WHBGfxBeginRenderTV();
-      WHBGfxClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+    // TV
+    WHBGfxBeginRenderTV();
+    WHBGfxClearColor(0.0f, 0.0f, 0.0f, 1.0f);
 
-      GX2SetPixelTexture(&tex->yTex, 0);
-      GX2SetPixelTexture(&tex->uvTex, 1);
-      GX2SetPixelSampler(&screenSamp, 0);
-      GX2SetPixelSampler(&screenSamp, 1);
+    GX2SetPixelTexture(&tex->yTex, 0);
+    GX2SetPixelTexture(&tex->uvTex, 1);
+    GX2SetPixelSampler(&screenSamp, 0);
+    GX2SetPixelSampler(&screenSamp, 1);
 
-      GX2SetFetchShader(&shaderGroup.fetchShader);
-      GX2SetVertexShader(shaderGroup.vertexShader);
-      GX2SetPixelShader(shaderGroup.pixelShader);
+    GX2SetFetchShader(&shaderGroup.fetchShader);
+    GX2SetVertexShader(shaderGroup.vertexShader);
+    GX2SetPixelShader(shaderGroup.pixelShader);
 
-      GX2SetVertexUniformReg(0, 2, tvScreenSize);
-      GX2SetAttribBuffer(0, ATTRIB_SIZE, ATTRIB_STRIDE, tvAttribs);
-      GX2DrawEx(GX2_PRIMITIVE_MODE_QUADS, 4, 0, 1);
+    GX2SetVertexUniformReg(0, 2, tvScreenSize);
+    GX2SetAttribBuffer(0, ATTRIB_SIZE, ATTRIB_STRIDE, tvAttribs);
+    GX2DrawEx(GX2_PRIMITIVE_MODE_QUADS, 4, 0, 1);
 
-      WHBGfxFinishRenderTV();
+    WHBGfxFinishRenderTV();
 
-      // DRC
-      WHBGfxBeginRenderDRC();
-      WHBGfxClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+    // DRC
+    WHBGfxBeginRenderDRC();
+    WHBGfxClearColor(0.0f, 0.0f, 0.0f, 1.0f);
 
-      GX2SetPixelTexture(&tex->yTex, 0);
-      GX2SetPixelTexture(&tex->uvTex, 1);
-      GX2SetPixelSampler(&screenSamp, 0);
-      GX2SetPixelSampler(&screenSamp, 1);
+    GX2SetPixelTexture(&tex->yTex, 0);
+    GX2SetPixelTexture(&tex->uvTex, 1);
+    GX2SetPixelSampler(&screenSamp, 0);
+    GX2SetPixelSampler(&screenSamp, 1);
 
-      GX2SetFetchShader(&shaderGroup.fetchShader);
-      GX2SetVertexShader(shaderGroup.vertexShader);
-      GX2SetPixelShader(shaderGroup.pixelShader);
+    GX2SetFetchShader(&shaderGroup.fetchShader);
+    GX2SetVertexShader(shaderGroup.vertexShader);
+    GX2SetPixelShader(shaderGroup.pixelShader);
 
-      GX2SetVertexUniformReg(0, 2, drcScreenSize);
-      GX2SetAttribBuffer(0, ATTRIB_SIZE, ATTRIB_STRIDE, drcAttribs);
-      GX2DrawEx(GX2_PRIMITIVE_MODE_QUADS, 4, 0, 1);
-      
-      WHBGfxFinishRenderDRC();
+    GX2SetVertexUniformReg(0, 2, drcScreenSize);
+    GX2SetAttribBuffer(0, ATTRIB_SIZE, ATTRIB_STRIDE, drcAttribs);
+    GX2DrawEx(GX2_PRIMITIVE_MODE_QUADS, 4, 0, 1);
+    
+    WHBGfxFinishRenderDRC();
 
-      WHBGfxFinishRender();
-    }
+    WHBGfxFinishRender();
   }
 }
 
@@ -156,36 +145,25 @@ void wiiu_stream_fini(void)
   WHBGfxFreeShaderGroup(&shaderGroup);
 }
 
+void wiiu_stream_reset(void)
+{
+  OSFastMutex_Lock(&queueMutex);
+  frame_queue_reset(&queue);
+  OSFastMutex_Unlock(&queueMutex);
+}
+
 void* get_frame(void)
 {
   OSFastMutex_Lock(&queueMutex);
-
-  uint32_t elements_in = queueWriteIndex - queueReadIndex;
-  if(elements_in == 0) {
-    OSFastMutex_Unlock(&queueMutex);
-    return NULL; // framequeue is empty
-  }
-
-  uint32_t i = (queueReadIndex)++ & (MAX_QUEUEMESSAGES - 1);
-  yuv_texture_t* message = queueMessages[i];
-
+  void* frame = frame_queue_pop_latest(&queue);
   OSFastMutex_Unlock(&queueMutex);
-  return message;
+  return frame;
 }
 
 void add_frame(yuv_texture_t* msg)
 {
   OSFastMutex_Lock(&queueMutex);
-
-  uint32_t elements_in = queueWriteIndex - queueReadIndex;
-  if (elements_in == MAX_QUEUEMESSAGES) {
-    OSFastMutex_Unlock(&queueMutex);
-    return; // framequeue is full
-  }
-
-  uint32_t i = (queueWriteIndex)++ & (MAX_QUEUEMESSAGES - 1);
-  queueMessages[i] = msg;
-
+  frame_queue_push(&queue, msg);
   OSFastMutex_Unlock(&queueMutex);
 }
 

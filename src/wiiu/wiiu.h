@@ -33,12 +33,13 @@ extern char message_buffer[1024];
 #define FRAME_BUFFER 12
 
 void wiiu_stream_init(uint32_t width, uint32_t height);
+// Forgets all queued frames, needed before every new stream
+void wiiu_stream_reset(void);
 void wiiu_stream_draw(void);
 void wiiu_stream_fini(void);
 void wiiu_setup_renderstate(void);
 
 #define NUM_BUFFERS 2
-#define MAX_QUEUEMESSAGES 16
 
 typedef struct {
   GX2Texture yTex;
@@ -47,8 +48,6 @@ typedef struct {
 
 void* get_frame(void);
 void add_frame(yuv_texture_t* msg);
-
-extern uint32_t nextFrame;
 
 extern AUDIO_RENDERER_CALLBACKS audio_callbacks_wiiu;
 extern DECODER_RENDERER_CALLBACKS decoder_callbacks_wiiu;

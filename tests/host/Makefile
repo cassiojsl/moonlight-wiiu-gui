@@ -8,9 +8,10 @@ CFLAGS  := -std=gnu11 -g -O1 -Wall -Wextra -Wno-unused-parameter -Werror \
            -isystem $(ROOT)/third_party/moonlight-common-c/src $(shell pkg-config --cflags $(PKGS))
 LDLIBS  := $(shell pkg-config --libs $(PKGS)) -lm
 
-TESTS   := test_conf
+TESTS   := test_conf test_frame_queue
 
 test_conf_SRC := $(ROOT)/src/conf_store.c
+test_frame_queue_SRC := $(ROOT)/src/wiiu/frame_queue.c
 
 .PHONY: all
 all: $(TESTS:%=run-%)

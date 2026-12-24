@@ -111,6 +111,7 @@ static int stream(GS_CLIENT client, PSERVER_DATA server, PCONFIGURATION config) 
     printf("Stream %d x %d, %d fps, %d kbps\n", config->stream.width, config->stream.height, config->stream.fps, config->stream.bitrate);
   }
 
+  wiiu_stream_reset();
   if (LiStartConnection(&server->serverInfo, &config->stream, &connection_callbacks, &decoder_callbacks_wiiu, &audio_callbacks_wiiu, NULL, 0, NULL, 0) != 0) {
     fprintf(stderr, "Failed to start connection\n");
     sprintf(message_buffer, "Failed to start connection\n");
@@ -367,6 +368,7 @@ int main(int argc, char* argv[]) {
       case STATE_STOP_STREAM: {
         stop_input_thread();
         LiStopConnection();
+        wiiu_stream_reset();
 
         if (config.quitappafter) {
           if (config.debug_level > 0)

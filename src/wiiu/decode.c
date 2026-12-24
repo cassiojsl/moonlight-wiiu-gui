@@ -187,8 +187,6 @@ static int wiiu_decoder_submit_decode_unit(PDECODE_UNIT decodeUnit) {
     return DR_NEED_IDR;
   }
 
-  nextFrame++;
-
   add_frame(tex);
 
   currentTexture++;
