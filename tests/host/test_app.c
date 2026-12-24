@@ -284,6 +284,27 @@ static void test_running_other(void) {
   CHECK_INT(fake.starts, 1);
 }
 
+static void test_close_other(void) {
+  begin_home(0);
+  config.close_other = true;
+  press(UI_A);
+  send((ui_event_t){.type = EV_APP_RUNNING, .value = 101});
+  CHECK_INT(app.screen, SCR_STARTING);
+  CHECK(app.closing);
+  CHECK_INT(fake.quits, 1);
+  send((ui_event_t){.type = EV_APP_QUIT});
+  CHECK_INT(fake.starts, 2);
+  CHECK_INT(fake.app_id, 100);
+  // Ask if closing it didn't help, instead of trying it forever
+  send((ui_event_t){.type = EV_APP_RUNNING, .value = 101});
+  CHECK_INT(app.screen, SCR_DIALOG);
+  CHECK_INT(fake.quits, 1);
+  press(UI_B);
+  press(UI_A);
+  send((ui_event_t){.type = EV_APP_RUNNING, .value = 101});
+  CHECK_INT(fake.quits, 2);
+}
+
 static void test_autostream_once(void) {
   begin(1);
   config.autostream = true;
@@ -352,6 +373,78 @@ static void test_error_actions(void) {
   CHECK_INT(app.screen, SCR_DIALOG);
   CHECK(strstr(app.dialog.title, "Desktop") != NULL);
   CHECK(strstr(app.dialog.detail, "App start request failed") != NULL);
+}
+
+static void wait_ms(int ms) {
+  for (int i = 0; i < ms / 100; i++)
+    ui_app_tick(&app, 100);
+}
+
+static void test_auto_retry(void) {
+  begin_home(0);
+  press(UI_A);
+  for (int i = 1; i <= UI_RETRIES_MAX; i++) {
+    CHECK_INT(app.screen, SCR_STARTING);
+    CHECK_INT(fake.starts, i);
+    send((ui_event_t){.type = EV_START_FAILED, .value = -5});
+    CHECK_INT(app.screen, SCR_DIALOG);
+    CHECK_INT(app.retries, i);
+    ui_app_take_dirty(&app);
+    wait_ms(1200);
+    CHECK(ui_app_take_dirty(&app)); // the seconds count down
+    wait_ms(1000);
+    CHECK_INT(fake.starts, i);
+    wait_ms(1000);
+  }
+  // It doesn't go on forever
+  send((ui_event_t){.type = EV_START_FAILED, .value = -5});
+  wait_ms(20000);
+  CHECK_INT(fake.starts, 1 + UI_RETRIES_MAX);
+  CHECK_INT(app.screen, SCR_DIALOG);
+  // Doing it by hand starts over
+  press(UI_A);
+  send((ui_event_t){.type = EV_START_FAILED, .value = -5});
+  CHECK(app.retry_ms > 0);
+
+  // Any button stops it
+  press(UI_DOWN);
+  wait_ms(20000);
+  CHECK_INT(app.screen, SCR_DIALOG);
+  CHECK_INT(fake.starts, 2 + UI_RETRIES_MAX);
+}
+
+static void test_auto_retry_stream(void) {
+  // A stream which fails right away again counts
+  begin_home(0);
+  press(UI_A);
+  send((ui_event_t){.type = EV_STREAM_STARTED});
+  wait_ms(5000);
+  send((ui_event_t){.type = EV_STREAM_ENDED, .value = -1});
+  wait_ms(6000);
+  CHECK_INT(fake.starts, 2);
+  CHECK_INT(fake.app_id, 100);
+  send((ui_event_t){.type = EV_STREAM_STARTED});
+  send((ui_event_t){.type = EV_STREAM_ENDED, .value = -1});
+  CHECK_INT(app.retries, 2);
+  // One which worked for a while doesn't
+  wait_ms(6000);
+  send((ui_event_t){.type = EV_STREAM_STARTED});
+  wait_ms(61000);
+  send((ui_event_t){.type = EV_STREAM_ENDED, .value = -1});
+  CHECK_INT(app.retries, 1);
+
+  // Not when it ended normally, when another app is open or when it is turned off
+  begin_home(0);
+  press(UI_A);
+  send((ui_event_t){.type = EV_APP_RUNNING, .value = 101});
+  wait_ms(20000);
+  CHECK_INT(fake.starts, 1);
+  begin_home(0);
+  config.auto_retry = false;
+  press(UI_A);
+  send((ui_event_t){.type = EV_START_FAILED, .value = -5});
+  wait_ms(20000);
+  CHECK_INT(fake.starts, 1);
 }
 
 static void test_resume_failed(void) {
@@ -960,9 +1053,12 @@ int main(void) {
   RUN(test_y_sets_default);
   RUN(test_running_same);
   RUN(test_running_other);
+  RUN(test_close_other);
   RUN(test_autostream_once);
   RUN(test_low_bitrate_retry);
   RUN(test_error_actions);
+  RUN(test_auto_retry);
+  RUN(test_auto_retry_stream);
   RUN(test_resume_failed);
   RUN(test_leave_keypad_without_hosts);
   RUN(test_search);

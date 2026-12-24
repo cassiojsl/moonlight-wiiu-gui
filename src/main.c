@@ -129,6 +129,10 @@ static void run(void) {
     wiiu_audio_update();
     handle_events();
 
+    OSTime now = OSGetTime();
+    ui_app_tick(&app, OSTicksToMicroseconds(now - last_tick) / 1000.0f);
+    last_tick = now;
+
     if (streaming && !paused) {
       if (wiiu_input_stop_requested())
         pause_stream();
@@ -154,9 +158,6 @@ static void run(void) {
     wiiu_input_configure(&config);
     wiiu_stream_set_gamepad_video(config.gamepad_video);
 
-    OSTime now = OSGetTime();
-    ui_app_tick(&app, OSTicksToMicroseconds(now - last_tick) / 1000.0f);
-    last_tick = now;
     int changed_from = UI_H;
     if (ui_app_take_dirty(&app)) {
       ui_draw(&app);

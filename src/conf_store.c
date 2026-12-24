@@ -27,6 +27,8 @@ typedef enum {
   KEY_PACKETSIZE,
   KEY_APP_LIMIT,
   KEY_ANIMATIONS,
+  KEY_AUTO_RETRY,
+  KEY_CLOSE_OTHER,
   KEY_APP,
   KEY_AUTOSTREAM,
   KEY_QUITAPPAFTER,
@@ -54,6 +56,8 @@ static const char *const key_names[KEY_COUNT] = {
   [KEY_PACKETSIZE] = "packetsize",
   [KEY_APP_LIMIT] = "app_limit",
   [KEY_ANIMATIONS] = "animations",
+  [KEY_AUTO_RETRY] = "auto_retry",
+  [KEY_CLOSE_OTHER] = "close_other",
   [KEY_APP] = "app",
   [KEY_AUTOSTREAM] = "autostream",
   [KEY_QUITAPPAFTER] = "quitappafter",
@@ -86,6 +90,7 @@ void conf_defaults(PCONFIGURATION config) {
 
   config->gamepad_video = true;
   config->animations = true;
+  config->auto_retry = true;
   config->mouse_mode = MOUSE_MODE_RELATIVE;
   config->touch_sensitivity = 100;
 }
@@ -185,6 +190,12 @@ static void set_value(PCONFIGURATION config, conf_key_t key, const char *value) 
   }
   case KEY_COLOR_RANGE:
     config->stream.colorRange = strcasecmp(value, "limited") == 0 ? COLOR_RANGE_LIMITED : COLOR_RANGE_FULL;
+    break;
+  case KEY_CLOSE_OTHER:
+    parse_bool(value, &config->close_other);
+    break;
+  case KEY_AUTO_RETRY:
+    config->auto_retry = strcasecmp(value, "false") != 0;
     break;
   case KEY_ANIMATIONS:
     config->animations = strcasecmp(value, "false") != 0;
@@ -297,6 +308,12 @@ static void format_value(const CONFIGURATION *config, conf_key_t key, char out[V
     break;
   case KEY_COLOR_RANGE:
     text = config->stream.colorRange == COLOR_RANGE_FULL ? "full" : "limited";
+    break;
+  case KEY_CLOSE_OTHER:
+    text = config->close_other ? "true" : "false";
+    break;
+  case KEY_AUTO_RETRY:
+    text = config->auto_retry ? "true" : "false";
     break;
   case KEY_ANIMATIONS:
     text = config->animations ? "true" : "false";

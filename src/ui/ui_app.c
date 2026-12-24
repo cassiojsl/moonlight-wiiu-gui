@@ -10,9 +10,12 @@
 
 #define COVER_DISTANCE 6
 #define FADE_MS 300
+#define RETRY_MS 3000
+#define STREAM_WORKS_MS 60000
 #define MOVE_MS 60 // two thirds of the way are done after this time
 // Loading something or drawing can take a while, nothing should jump because of that
 #define STEP_MAX_MS 60
+#define RETRY_STEP_MAX_MS 1000
 #define COVER_MAX 48
 #define SHORT_NAME 40
 
@@ -44,6 +47,7 @@ static void set_screen(ui_app_t *app, ui_screen_t screen)
   app->notice[0] = '\0';
   app->area_count = 0;
   app->busy = false;
+  app->retry_ms = 0;
   app->dirty = true;
   if (app->save_failed && shows_notice(screen))
     ui_app_set_notice(app, true, ui_str(STR_SAVE_FAILED));
@@ -222,6 +226,15 @@ static const char *short_name(const ui_app_t *app, int id, char out[SHORT_NAME])
   memcpy(out, name, length);
   strcpy(out + length, "…");
   return out;
+}
+
+// The dialog with the error has to be open
+static void retry_soon(ui_app_t *app)
+{
+  if (!app->config->auto_retry || app->retries >= UI_RETRIES_MAX)
+    return;
+  app->retries++;
+  app->retry_ms = RETRY_MS;
 }
 
 static void open_running_dialog(ui_app_t *app)
@@ -473,6 +486,8 @@ static void start_app(ui_app_t *app, int id)
   app->starting_id = id;
   app->closing = false;
   app->stage = 0;
+  app->retries = 0;
+  app->closed_other = false;
   for (int i = 0; i < app->app_count; i++) {
     if (app->apps[i].id == id && strcmp(app->config->last_app, app->apps[i].name) != 0) {
       snprintf(app->config->last_app, sizeof(app->config->last_app), "%s", app->apps[i].name);
@@ -798,6 +813,8 @@ static void dialog_input(ui_app_t *app, uint32_t pressed)
   ui_dialog_t *dialog = &app->dialog;
   if (app->busy)
     return;
+  // Somebody is there to decide
+  app->retry_ms = 0;
   int step = (pressed & UI_DOWN ? 1 : 0) - (pressed & UI_UP ? 1 : 0);
   dialog->selected = clamp(dialog->selected + step, 0, dialog->option_count - 1);
   if (pressed & UI_A)
@@ -1083,25 +1100,37 @@ static void handle_event(ui_app_t *app, ui_event_t *event)
     break;
   case EV_STREAM_STARTED:
     app->current_game = app->starting_id;
+    app->stream_ms = 0;
     set_screen(app, SCR_STREAMING);
     break;
   case EV_APP_RUNNING:
     app->current_game = event->value;
-    open_running_dialog(app);
+    if (app->config->close_other && !app->closed_other) {
+      app->closed_other = true;
+      close_running_app(app);
+    } else {
+      open_running_dialog(app);
+    }
     break;
   case EV_START_FAILED:
     open_start_error(app, event);
+    retry_soon(app);
     break;
   case EV_STREAM_ENDED:
-    if (event->value == 0)
+    if (event->value == 0) {
       connect_host(app, app->host);
-    else
+    } else {
       open_stream_error(app, event->value);
+      retry_soon(app);
+    }
     break;
-  case EV_APP_QUIT:
+  case EV_APP_QUIT: {
+    bool closed_other = app->closed_other;
     app->current_game = 0;
     start_app(app, app->starting_id);
+    app->closed_other = closed_other;
     break;
+  }
   case EV_QUIT_FAILED:
     open_quit_error(app, event->text);
     break;
@@ -1209,8 +1238,34 @@ static bool move_to(float *value, float target, float part)
   return true;
 }
 
+static void tick_retry(ui_app_t *app, float elapsed_ms)
+{
+  if (app->screen == SCR_STREAMING) {
+    app->stream_ms += elapsed_ms;
+    if (app->stream_ms >= STREAM_WORKS_MS)
+      app->retries = 0;
+  }
+  if (app->retry_ms <= 0)
+    return;
+  int seconds = ui_app_retry_seconds(app);
+  app->retry_ms -= elapsed_ms;
+  if (app->retry_ms <= 0) {
+    int retries = app->retries;
+    start_app(app, app->starting_id);
+    app->retries = retries;
+  } else if (ui_app_retry_seconds(app) != seconds) {
+    app->dirty = true;
+  }
+}
+
+int ui_app_retry_seconds(const ui_app_t *app)
+{
+  return app->retry_ms > 0 ? (int) ceilf(app->retry_ms / 1000) : 0;
+}
+
 bool ui_app_tick(ui_app_t *app, float elapsed_ms)
 {
+  tick_retry(app, elapsed_ms > RETRY_STEP_MAX_MS ? RETRY_STEP_MAX_MS : elapsed_ms);
   if (elapsed_ms > STEP_MAX_MS)
     elapsed_ms = STEP_MAX_MS;
   int fade = (int) (elapsed_ms * 255 / FADE_MS);

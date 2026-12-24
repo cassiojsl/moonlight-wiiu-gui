@@ -58,6 +58,8 @@ typedef struct _CONFIGURATION {
   audio_outputs audio_output;
   int app_limit; // on the start screen, 0 for all
   bool animations;
+  bool auto_retry; // when a stream fails
+  bool close_other; // app which is open on the PC, without asking
   bool quitappafter;
   bool viewonly;
   bool autostream;

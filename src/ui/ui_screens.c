@@ -558,6 +558,8 @@ static void draw_settings(ui_app_t *app)
   }
 
   int y = TOP;
+  // Leave room for the notice
+  int row_h = ui_settings_count(app->section) > 5 ? 72 : 84;
   for (int i = 0; i < ui_settings_count(app->section); i++) {
     const char *title, *help;
     char value[160];
@@ -577,7 +579,7 @@ static void draw_settings(ui_app_t *app)
       continue;
     }
 
-    ui_rect_t rect = {350, y, RIGHT - 350, 84};
+    ui_rect_t rect = {350, y, RIGHT - 350, row_h};
     int center = rect.y + rect.h / 2, right = rect.x + rect.w - 28;
     int value_w = ui_text_width(value, 26 | UI_BOLD);
     value_w = value_w > 380 ? 380 : value_w;
@@ -648,7 +650,13 @@ static void draw_dialog(ui_app_t *app)
   }
   ui_text(LEFT, y + 28, 22, BAD, RIGHT - LEFT, dialog->detail);
 
-  hint(app, LEFT, "A", UI_A, STR_HINT_CHOOSE);
+  int seconds = ui_app_retry_seconds(app);
+  int x = hint(app, LEFT, "A", UI_A, STR_HINT_CHOOSE);
+  if (seconds > 0) {
+    char text[96];
+    snprintf(text, sizeof(text), ui_str(STR_RETRYING), seconds, app->retries, UI_RETRIES_MAX);
+    text_mid(x + 40, (FOOTER_Y + UI_H) / 2, 24 | UI_BOLD, WHITE, 640, text);
+  }
   hint_right(app, "B", UI_B, STR_HINT_BACK);
 }
 

@@ -91,22 +91,26 @@ static void test_every_option(void) {
   check_values(SEC_CONTROLS, 4, VALUES("Off", "On"));
   CHECK(config.viewonly);
 
-  CHECK_INT(ui_settings_count(SEC_NETWORK), 3);
+  CHECK_INT(ui_settings_count(SEC_NETWORK), 4);
   check_values(SEC_NETWORK, 0, VALUES("Automatic", "Local network", "Internet"));
   CHECK_INT(config.stream.streamingRemotely, STREAM_CFG_REMOTE);
   check_values(SEC_NETWORK, 1, VALUES("1024 bytes", "1200 bytes", "1392 bytes"));
   CHECK_INT(config.stream.packetSize, 1392);
-  CHECK(ui_settings_is_action(SEC_NETWORK, 2));
-  CHECK_STR(value(SEC_NETWORK, 2), "");
+  check_values(SEC_NETWORK, 2, VALUES("Off", "On"));
+  CHECK(config.auto_retry);
+  CHECK(ui_settings_is_action(SEC_NETWORK, 3));
+  CHECK_STR(value(SEC_NETWORK, 3), "");
 
-  CHECK_INT(ui_settings_count(SEC_SESSION), 5);
+  CHECK_INT(ui_settings_count(SEC_SESSION), 6);
   check_values(SEC_SESSION, 1, VALUES("All", "2", "3", "4", "6", "8", "10", "15", "20"));
   CHECK_INT(config.app_limit, 20);
   check_values(SEC_SESSION, 2, VALUES("Off", "On"));
   CHECK(config.animations);
   check_values(SEC_SESSION, 3, VALUES("Off", "On"));
   CHECK(config.autostream);
-  check_values(SEC_SESSION, 4, VALUES("Off", "On"));
+  check_values(SEC_SESSION, 4, VALUES("Ask", "Close it"));
+  CHECK(config.close_other);
+  check_values(SEC_SESSION, 5, VALUES("Off", "On"));
   CHECK(config.quitappafter);
 
   for (int s = 0; s < SEC_COUNT; s++) {
@@ -206,6 +210,7 @@ static void open_reset(void) {
   begin();
   for (int i = 0; i < 3; i++)
     press(UI_R);
+  press(UI_DOWN);
   press(UI_DOWN);
   press(UI_DOWN);
   press(UI_RIGHT);

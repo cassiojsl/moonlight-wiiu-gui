@@ -20,15 +20,17 @@ typedef enum {
   OPT_VIEWONLY,
   OPT_REMOTE,
   OPT_PACKET,
+  OPT_AUTO_RETRY,
   OPT_RESET_KEYS,
   OPT_DEFAULT_APP,
   OPT_APP_LIMIT,
   OPT_ANIMATIONS,
   OPT_AUTOSTREAM,
+  OPT_CLOSE_OTHER,
   OPT_QUIT_AFTER,
 } option_t;
 
-#define MAX_ROWS 5
+#define MAX_ROWS 6
 
 static const struct {
   ui_string_id_t name;
@@ -38,8 +40,9 @@ static const struct {
   [SEC_VIDEO] = {STR_VIDEO, 5, {OPT_RESOLUTION, OPT_FPS, OPT_BITRATE, OPT_COLOR_RANGE, OPT_GAMEPAD_VIDEO}},
   [SEC_AUDIO] = {STR_AUDIO, 3, {OPT_AUDIO_OUTPUT, OPT_SURROUND, OPT_LOCALAUDIO}},
   [SEC_CONTROLS] = {STR_CONTROLS, 5, {OPT_GAMEPAD_CONTROL, OPT_LAYOUT, OPT_TOUCH, OPT_SENSITIVITY, OPT_VIEWONLY}},
-  [SEC_NETWORK] = {STR_NETWORK, 3, {OPT_REMOTE, OPT_PACKET, OPT_RESET_KEYS}},
-  [SEC_SESSION] = {STR_SESSION, 5, {OPT_DEFAULT_APP, OPT_APP_LIMIT, OPT_ANIMATIONS, OPT_AUTOSTREAM, OPT_QUIT_AFTER}},
+  [SEC_NETWORK] = {STR_NETWORK, 4, {OPT_REMOTE, OPT_PACKET, OPT_AUTO_RETRY, OPT_RESET_KEYS}},
+  [SEC_SESSION] = {STR_SESSION, 6, {OPT_DEFAULT_APP, OPT_APP_LIMIT, OPT_ANIMATIONS, OPT_AUTOSTREAM, OPT_CLOSE_OTHER,
+                                    OPT_QUIT_AFTER}},
 };
 
 // The values of an option in the order they are shown
@@ -70,11 +73,13 @@ static const choices_t options[] = {
   [OPT_VIEWONLY] = {STR_VIEWONLY, STR_VIEWONLY_HELP, 2, {0, 1}},
   [OPT_REMOTE] = {STR_REMOTE, STR_REMOTE_HELP, 3, {STREAM_CFG_AUTO, STREAM_CFG_LOCAL, STREAM_CFG_REMOTE}},
   [OPT_PACKET] = {STR_PACKET, STR_PACKET_HELP, 3, {1024, 1200, 1392}},
+  [OPT_AUTO_RETRY] = {STR_AUTO_RETRY, STR_AUTO_RETRY_HELP, 2, {0, 1}},
   [OPT_RESET_KEYS] = {STR_REPAIR, STR_REPAIR_HELP, 0, {0}},
   [OPT_DEFAULT_APP] = {STR_DEFAULT_APP, STR_DEFAULT_APP_HELP, 0, {0}},
   [OPT_APP_LIMIT] = {STR_APP_LIMIT, STR_APP_LIMIT_HELP, 9, {0, 2, 3, 4, 6, 8, 10, 15, 20}},
   [OPT_ANIMATIONS] = {STR_ANIMATIONS, STR_ANIMATIONS_HELP, 2, {0, 1}},
   [OPT_AUTOSTREAM] = {STR_AUTOSTREAM, STR_AUTOSTREAM_HELP, 2, {0, 1}},
+  [OPT_CLOSE_OTHER] = {STR_CLOSE_OTHER, STR_CLOSE_OTHER_HELP, 2, {0, 1}},
   [OPT_QUIT_AFTER] = {STR_QUIT_AFTER, STR_QUIT_AFTER_HELP, 2, {0, 1}},
 };
 
@@ -98,7 +103,9 @@ static int get(const CONFIGURATION *config, option_t option)
   case OPT_PACKET: return config->stream.packetSize;
   case OPT_APP_LIMIT: return config->app_limit;
   case OPT_ANIMATIONS: return config->animations;
+  case OPT_AUTO_RETRY: return config->auto_retry;
   case OPT_AUTOSTREAM: return config->autostream;
+  case OPT_CLOSE_OTHER: return config->close_other;
   case OPT_QUIT_AFTER: return config->quitappafter;
   case OPT_RESET_KEYS:
   case OPT_DEFAULT_APP:
@@ -130,7 +137,9 @@ static void set(CONFIGURATION *config, option_t option, int value)
   case OPT_PACKET: config->stream.packetSize = value; break;
   case OPT_APP_LIMIT: config->app_limit = value; break;
   case OPT_ANIMATIONS: config->animations = value; break;
+  case OPT_AUTO_RETRY: config->auto_retry = value; break;
   case OPT_AUTOSTREAM: config->autostream = value; break;
+  case OPT_CLOSE_OTHER: config->close_other = value; break;
   case OPT_QUIT_AFTER: config->quitappafter = value; break;
   case OPT_RESET_KEYS:
   case OPT_DEFAULT_APP:
@@ -215,10 +224,14 @@ void ui_settings_value(const ui_app_t *app, ui_section_t section, int row, char 
     else
       snprintf(out, size, "%d", value);
     break;
+  case OPT_CLOSE_OTHER:
+    snprintf(out, size, "%s", ui_str(value ? STR_CLOSE_IT : STR_ASK));
+    break;
   case OPT_RESET_KEYS:
     out[0] = '\0';
     break;
   case OPT_ANIMATIONS:
+  case OPT_AUTO_RETRY:
   case OPT_GAMEPAD_VIDEO:
   case OPT_LOCALAUDIO:
   case OPT_GAMEPAD_CONTROL:

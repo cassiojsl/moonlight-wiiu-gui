@@ -421,6 +421,7 @@ static void run_quit_app(const job_t *job)
 {
   // Closing a game can take a while
   gs_set_timeout(client, 30);
+  wiiu_log("Closing the application on the PC: %d", server.currentGame);
   if (gs_quit_app(client, &server) == GS_OK)
     post_simple(EV_APP_QUIT, job->request);
   else

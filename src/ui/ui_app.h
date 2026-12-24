@@ -152,6 +152,7 @@ typedef struct {
 
 #define UI_MAX_AREAS 64
 
+#define UI_RETRIES_MAX 3
 // Applications which are completely on the screen
 #define UI_APPS_VISIBLE 5
 
@@ -185,6 +186,12 @@ typedef struct {
   int first_app; // position of the first one which is completely on the screen
   float scroll;  // moves to first_app
   bool autostream_pending;
+  bool closed_other; // for the app which is starting
+
+  // Starting again after an error
+  int retries;     // since somebody started an app or the stream worked for a while
+  float retry_ms;  // until the next one, 0 if there is none
+  float stream_ms; // how long the stream has been running
 
   host_status_t host_status[HOST_MAX];
   int selected_host; // host_count is the entry to search, the next one to enter the address
@@ -237,8 +244,11 @@ void ui_app_save_changes(ui_app_t *app);
 bool ui_app_take_dirty(ui_app_t *app);
 bool ui_app_take_selection_dirty(ui_app_t *app);
 
-// Continues moving and fading the covers, returns true if one of them changed
+// Lets time pass, also during the stream. Moves and fades the covers and starts again after an error.
+// Returns true if a cover changed.
 bool ui_app_tick(ui_app_t *app, float elapsed_ms);
+// Until it starts again after an error, 0 if it does not
+int ui_app_retry_seconds(const ui_app_t *app);
 
 // The apps on the start screen: the first ones up to the limit and the default, the last used and the open one
 bool ui_app_shown(const ui_app_t *app, int index);

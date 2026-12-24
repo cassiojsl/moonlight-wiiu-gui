@@ -265,6 +265,7 @@ static void other_screens(const char *suffix) {
     press(UI_R);
   press(UI_DOWN);
   press(UI_DOWN);
+  press(UI_DOWN);
   SHOT("x10-reset-row");
   press(UI_A);
   SHOT("x11-reset-dialog");
