@@ -43,6 +43,7 @@ typedef struct _CONFIGURATION {
   STREAM_CONFIGURATION stream;
   HOST_ENTRY hosts[HOST_MAX];
   int host_count;
+  int skipped_hosts; // valid entries of the file which didn't fit
   char last_address[64];
   char last_app[128];
   char default_app[128]; // empty: preselect the last used app

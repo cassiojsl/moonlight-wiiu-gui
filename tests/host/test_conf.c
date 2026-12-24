@@ -173,6 +173,41 @@ static void test_preserve(void) {
             "## Title\n#width = 1280\naddress = 1.2.3.4\n\nrotate = 90\n# note\nfps = 60\nchave_futura = x y\nwidth = 1920\n");
 }
 
+static void test_keep_unusable_addresses(void) {
+  CONFIGURATION c;
+  char *text;
+  load_text("address = my_pc\naddress = 192.168.0.300\naddress = 10.0.0.1\n", &c);
+  CHECK_INT(c.host_count, 2);
+  CHECK_STR(c.hosts[0].address, "my_pc");
+  CHECK(conf_save(FILE_PATH, &c));
+  CHECK(conf_save(FILE_PATH, &c));
+  text = get(FILE_PATH);
+  CHECK(strstr(text, "address = my_pc\n") && strstr(text, "address = 10.0.0.1\n"));
+  text = strstr(text, "address = 192.168.0.300\n");
+  CHECK(text != NULL && strstr(text + 20, "192.168.0.300") == NULL);
+}
+
+static void test_keep_addresses_over_limit(void) {
+  CONFIGURATION c;
+  char text[2048] = "";
+  for (int i = 1; i <= HOST_MAX + 2; i++)
+    sprintf(text + strlen(text), "address = 10.0.0.%d\n", i);
+  load_text(text, &c);
+  CHECK_INT(c.host_count, HOST_MAX);
+  // Remove the first one and save repeatedly
+  c.host_count--;
+  memmove(&c.hosts[0], &c.hosts[1], c.host_count * sizeof(HOST_ENTRY));
+  for (int i = 0; i < 3; i++)
+    CHECK(conf_save(FILE_PATH, &c));
+  CONFIGURATION again;
+  conf_defaults(&again);
+  CHECK(conf_load(FILE_PATH, &again));
+  CHECK_INT(again.host_count, HOST_MAX);
+  CHECK_STR(again.hosts[0].address, "10.0.0.2");
+  CHECK_STR(again.hosts[HOST_MAX - 1].address, "10.0.0.17");
+  CHECK(strstr(get(FILE_PATH), "address = 10.0.0.18\n") != NULL);
+}
+
 static void test_no_final_newline(void) {
   CONFIGURATION c;
   load_text("rotate = 0", &c);
@@ -237,6 +272,8 @@ int main(void) {
   RUN(test_reject_host);
   RUN(test_roundtrip);
   RUN(test_preserve);
+  RUN(test_keep_unusable_addresses);
+  RUN(test_keep_addresses_over_limit);
   RUN(test_no_final_newline);
   RUN(test_clear_default_app);
   RUN(test_tmp_recovery);

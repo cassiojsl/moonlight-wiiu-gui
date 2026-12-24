@@ -106,7 +106,7 @@ static bool valid_address(const char *text) {
   for (const char *p = text; *p; p++) {
     if (isalpha((unsigned char) *p))
       has_letter = true;
-    else if (!isdigit((unsigned char) *p) && *p != '.' && *p != '-')
+    else if (!isdigit((unsigned char) *p) && *p != '.' && *p != '-' && *p != '_')
       return false;
   }
   // Only digits and dots means it was meant to be an IP address
@@ -419,6 +419,7 @@ bool conf_load(const char *path, PCONFIGURATION config) {
 
   char *text = skip_bom(data), *line;
   char key[64], value[VALUE_SIZE];
+  HOST_ENTRY host;
   while ((line = next_line(&text)) != NULL) {
     if (!split_line(line, key, value))
       continue;
@@ -427,8 +428,12 @@ bool conf_load(const char *path, PCONFIGURATION config) {
     if (known >= 0) {
       set_value(config, (conf_key_t) known, value);
     } else if (strcmp(key, "address") == 0) {
-      if (config->host_count < HOST_MAX && conf_parse_host(value, &config->hosts[config->host_count]))
-        config->host_count++;
+      if (!conf_parse_host(value, &host))
+        continue;
+      if (config->host_count < HOST_MAX)
+        config->hosts[config->host_count++] = host;
+      else
+        config->skipped_hosts++;
     } else if (strcmp(key, "verbose") == 0 && strcmp(value, "true") == 0) {
       config->debug_level = 1;
     } else if (strcmp(key, "debug") == 0 && strcmp(value, "true") == 0) {
@@ -452,6 +457,22 @@ static void write_hosts(FILE *file, const CONFIGURATION *config) {
   }
 }
 
+static int count_hosts(const char *data) {
+  int count = 0;
+  char *copy = data != NULL ? strdup(data) : NULL;
+  if (copy == NULL)
+    return 0;
+  char *text = skip_bom(copy), *line;
+  char key[64], value[VALUE_SIZE];
+  HOST_ENTRY host;
+  while ((line = next_line(&text)) != NULL) {
+    if (split_line(line, key, value) && strcmp(key, "address") == 0 && conf_parse_host(value, &host))
+      count++;
+  }
+  free(copy);
+  return count;
+}
+
 bool conf_save(const char *path, const CONFIGURATION *config) {
   char tmp_path[512];
   char *data = read_config_file(path);
@@ -472,6 +493,9 @@ bool conf_save(const char *path, const CONFIGURATION *config) {
 
   bool written[KEY_COUNT] = {false};
   bool hosts_written = false;
+  // The last ones are those which didn't fit
+  int replaced_hosts = count_hosts(data) - config->skipped_hosts;
+  HOST_ENTRY host;
   char key[64], value[VALUE_SIZE], current[VALUE_SIZE];
 
   char *text = data != NULL ? skip_bom(data) : NULL, *line;
@@ -487,6 +511,9 @@ bool conf_save(const char *path, const CONFIGURATION *config) {
       if (!hosts_written)
         write_hosts(file, config);
       hosts_written = true;
+      // Keep what couldn't be used, it still belongs to the user
+      if (!conf_parse_host(value, &host) || replaced_hosts-- <= 0)
+        fprintf(file, "%s\n", line);
     } else if (known >= 0) {
       format_value(config, (conf_key_t) known, current);
       if (!written[known] && current[0] != '\0')

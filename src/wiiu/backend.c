@@ -284,9 +284,14 @@ static void run_start(job_t *job)
   ended_early = false;
   OSUnlockMutex(&mutex);
 
+  // Whether to launch or to resume depends on what is running now, not on what was running earlier
   gs_set_timeout(client, TIMEOUT_REQUEST);
-  int result = gs_start_app(client, &server, stream, job->value, server.isGfe, false,
-                            job->config.localaudio, gamepad_mask);
+  int result = gs_get_status(client, &server, server_address, server.port, true);
+  if (result == GS_OK && server.currentGame != 0 && server.currentGame != job->value)
+    result = gs_set_error(GS_WRONG_STATE, "Another application is open on the PC");
+  if (result == GS_OK)
+    result = gs_start_app(client, &server, stream, job->value, server.isGfe, false,
+                          job->config.localaudio, gamepad_mask);
   if (result == GS_OK) {
     wiiu_stream_reset();
     failed_stage = STAGE_NONE;

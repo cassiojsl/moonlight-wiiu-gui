@@ -38,7 +38,7 @@ static uint64_t touchDownMillis = 0;
 #define TOUCH_WIDTH 1280
 #define TOUCH_HEIGHT 720
 
-static int thread_running;
+static volatile int thread_running;
 static OSThread inputThread;
 static OSAlarm inputAlarm;
 
@@ -441,12 +441,11 @@ static void alarm_callback(OSAlarm* alarm, OSContext* ctx)
 
 static int input_thread_proc(int argc, const char **argv)
 {
-  OSCreateAlarm(&inputAlarm);
-  OSSetPeriodicAlarm(&inputAlarm, 0, INPUT_UPDATE_RATE, alarm_callback);
-
   while (thread_running) {
     OSWaitAlarm(&inputAlarm);
   }
+
+  return 0;
 }
 
 static void thread_deallocator(OSThread *thread, void *stack)
@@ -477,11 +476,17 @@ void start_input_thread(void)
 
   OSSetThreadName(&inputThread, "PadInput");
   OSSetThreadDeallocator(&inputThread, thread_deallocator);
+
+  // Not in the thread, which could still be starting when it is stopped
+  OSCreateAlarm(&inputAlarm);
+  OSSetPeriodicAlarm(&inputAlarm, 0, INPUT_UPDATE_RATE, alarm_callback);
   OSResumeThread(&inputThread);
 }
 
 void stop_input_thread(void)
 {
+  if (!thread_running)
+    return;
   thread_running = 0;
   OSCancelAlarm(&inputAlarm);
   OSJoinThread(&inputThread, NULL);

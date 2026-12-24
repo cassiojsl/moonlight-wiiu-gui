@@ -740,9 +740,7 @@ int gs_start_app(GS_CLIENT hnd, PSERVER_DATA server, STREAM_CONFIGURATION *confi
     }
     strlcat(url, LiGetLaunchUrlQueryParameters(), sizeof(url));
 
-    if ((ret = http_request(hnd->http, url, data)) == GS_OK) {
-        server->currentGame = appId;
-    } else {
+    if ((ret = http_request(hnd->http, url, data)) != GS_OK) {
         goto cleanup;
     }
 
@@ -758,6 +756,8 @@ int gs_start_app(GS_CLIENT hnd, PSERVER_DATA server, STREAM_CONFIGURATION *confi
         ret = gs_set_error(GS_FAILED, "App start request failed");
         goto cleanup;
     }
+    // Only now it is certain that the app runs
+    server->currentGame = appId;
 
     if (xml_search_ex(data->memory, data->size, "sessionUrl0", true, &result) == GS_OK) {
         server->serverInfo.rtspSessionUrl = result;

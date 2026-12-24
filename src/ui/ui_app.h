@@ -155,6 +155,7 @@ typedef struct {
 
   char notice[384];
   bool notice_is_error;
+  bool save_failed; // and the user wasn't told yet
 
   // The computer in use
   int host;

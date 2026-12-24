@@ -34,6 +34,11 @@ struct xml_query {
     void *data;
 };
 
+struct status_query {
+    int code;
+    char message[200];
+};
+
 static void XMLCALL start_element(void *userData, const char *name, const char **atts);
 
 static void XMLCALL end_element(void *userData, const char *name);
@@ -150,7 +155,7 @@ int xml_modelist(char *data, size_t len, PDISPLAY_MODE *mode_list) {
 }
 
 int xml_status(char *data, size_t len) {
-    int status = 0;
+    struct status_query status = {0};
     XML_Parser parser = XML_ParserCreate("UTF-8");
     XML_SetUserData(parser, &status);
     XML_SetElementHandler(parser, start_status_element, end_status_element);
@@ -162,7 +167,13 @@ int xml_status(char *data, size_t len) {
     }
 
     XML_ParserFree(parser);
-    return status == STATUS_OK ? GS_OK : GS_ERROR;
+    if (status.code == STATUS_OK) {
+        return GS_OK;
+    }
+    if (status.message[0] != '\0') {
+        return gs_set_error(GS_ERROR, "Bad status %d: %s", status.code, status.message);
+    }
+    return gs_set_error(GS_ERROR, "Bad status %d", status.code);
 }
 
 void start_element(void *userData, const char *name, const char **atts) {
@@ -262,12 +273,12 @@ void start_status_element(void *userData, const char *name, const char **atts) {
     if (strcmp("root", name) != 0) {
         return;
     }
-    int *status = (int *) userData;
+    struct status_query *status = (struct status_query *) userData;
     for (int i = 0; atts[i]; i += 2) {
         if (strcmp("status_code", atts[i]) == 0) {
-            *status = atoi(atts[i + 1]);
-        } else if (*status != STATUS_OK && strcmp("status_message", atts[i]) == 0) {
-            gs_set_error(GS_FAILED, "Bad status %d: %s", *status, atts[i + 1]);
+            status->code = atoi(atts[i + 1]);
+        } else if (strcmp("status_message", atts[i]) == 0) {
+            snprintf(status->message, sizeof(status->message), "%s", atts[i + 1]);
         }
     }
 }

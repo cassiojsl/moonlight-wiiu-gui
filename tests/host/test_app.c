@@ -496,6 +496,52 @@ static void test_save_failure_notice(void) {
   CHECK_STR(config.default_app, "Desktop");
 }
 
+static void test_save_failure_reaches_the_user(void) {
+  // Adding a PC which has to be paired
+  begin(0);
+  fake.save_fails = true;
+  ui_app_init(&app, &config, &fake_backend);
+  type("192.168.0.15");
+  press(UI_PLUS);
+  ui_app_take_dirty(&app);
+  send((ui_event_t){.type = EV_CONNECTED, .status = HOST_NEEDS_PAIRING, .text = "PC"});
+  ui_app_take_dirty(&app);
+  send((ui_event_t){.type = EV_PAIRED});
+  ui_app_take_dirty(&app);
+  send((ui_event_t){.type = EV_CONNECTED, .status = HOST_READY, .text = "PC"});
+  CHECK_INT(app.screen, SCR_HOME);
+  CHECK_STR(app.notice, ui_str(STR_SAVE_FAILED));
+
+  // Changing the settings after an error
+  stream_error(5000, -1);
+  press(UI_DOWN);
+  press(UI_A);
+  press(UI_RIGHT);
+  fake.save_fails = true;
+  press(UI_B);
+  ui_app_take_dirty(&app);
+  CHECK_INT(app.screen, SCR_CONNECTING);
+  send_connected(0);
+  CHECK_STR(app.notice, ui_str(STR_SAVE_FAILED));
+  CHECK(app.notice_is_error);
+  // Shown once
+  ui_app_take_dirty(&app);
+  press(UI_X);
+  CHECK_STR(app.notice, "");
+
+  // Another message doesn't replace it for good
+  begin_home(0);
+  fake.save_fails = true;
+  press(UI_A);
+  send((ui_event_t){.type = EV_STREAM_STARTED});
+  send((ui_event_t){.type = EV_STREAM_ENDED});
+  send((ui_event_t){.type = EV_CONNECT_FAILED});
+  CHECK(strstr(app.notice, "Can't connect") != NULL);
+  ui_app_take_dirty(&app);
+  press(UI_PLUS);
+  CHECK_STR(app.notice, ui_str(STR_SAVE_FAILED));
+}
+
 static void test_touch(void) {
   begin_home(0);
   ui_app_add_area(&app, (ui_rect_t){100, 100, 50, 50}, 2, UI_A);
@@ -574,6 +620,7 @@ int main(void) {
   RUN(test_remove_host);
   RUN(test_edit_host);
   RUN(test_save_failure_notice);
+  RUN(test_save_failure_reaches_the_user);
   RUN(test_touch);
   RUN(test_dirty);
   RUN(test_strings);

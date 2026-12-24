@@ -28,12 +28,19 @@ static uint32_t new_request(ui_app_t *app)
   return ++app->last_request;
 }
 
+static bool shows_notice(ui_screen_t screen)
+{
+  return screen == SCR_HOME || screen == SCR_HOSTS || screen == SCR_EDIT_HOST || screen == SCR_SETTINGS;
+}
+
 static void set_screen(ui_app_t *app, ui_screen_t screen)
 {
   app->screen = screen;
   app->notice[0] = '\0';
   app->area_count = 0;
   app->dirty = true;
+  if (app->save_failed && shows_notice(screen))
+    ui_app_set_notice(app, true, ui_str(STR_SAVE_FAILED));
 }
 
 void ui_app_set_notice(ui_app_t *app, bool is_error, const char *text)
@@ -46,7 +53,8 @@ void ui_app_set_notice(ui_app_t *app, bool is_error, const char *text)
 // Has to be called after set_screen() to keep the notice about failures
 static void save(ui_app_t *app)
 {
-  if (!app->backend->save(app->config))
+  app->save_failed = !app->backend->save(app->config);
+  if (app->save_failed && shows_notice(app->screen))
     ui_app_set_notice(app, true, ui_str(STR_SAVE_FAILED));
 }
 
@@ -951,6 +959,9 @@ void ui_app_event(ui_app_t *app, ui_event_t *event)
 bool ui_app_take_dirty(ui_app_t *app)
 {
   bool dirty = app->dirty;
+  // Now it is drawn
+  if (dirty && shows_notice(app->screen) && strcmp(app->notice, ui_str(STR_SAVE_FAILED)) == 0)
+    app->save_failed = false;
   app->dirty = false;
   return dirty;
 }
