@@ -200,6 +200,7 @@ static void approved_screens(void) {
 
   home(2);
   press(UI_A);
+  send((ui_event_t){.type = EV_APP_RUNNING, .value = 2});
   shot("12-app-aberto");
 
   home(0);

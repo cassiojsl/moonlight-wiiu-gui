@@ -353,8 +353,14 @@ static void run_start(job_t *job)
   gs_set_timeout(client, TIMEOUT_REQUEST);
   int result = gs_get_status(client, &server, server_address, server.port, true);
   wiiu_log("Status %d, open on the PC: %d, wanted: %d", result, server.currentGame, job->value);
-  if (result == GS_OK && server.currentGame != 0 && server.currentGame != job->value)
-    result = gs_set_error(GS_WRONG_STATE, "Another application is open on the PC");
+  if (result == GS_OK && server.currentGame != 0 && server.currentGame != job->value) {
+    ui_event_t event = {.type = EV_APP_RUNNING, .request = job->request, .value = server.currentGame};
+    OSLockMutex(&mutex);
+    stream_state = STREAM_NONE;
+    OSUnlockMutex(&mutex);
+    post(&event);
+    return;
+  }
   if (result == GS_OK)
     result = gs_start_app(client, &server, stream, job->value, server.isGfe, false,
                           job->config.localaudio, gamepad_mask);

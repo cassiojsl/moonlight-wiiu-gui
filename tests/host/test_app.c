@@ -239,36 +239,49 @@ static void test_running_same(void) {
 }
 
 static void test_running_other(void) {
+  // Only the answer to the start counts, it could have been closed on the PC since connecting
   begin_home(101);
   press(UI_A);
+  CHECK_INT(app.screen, SCR_STARTING);
+  CHECK_INT(fake.app_id, 100);
+  send((ui_event_t){.type = EV_STREAM_STARTED});
+  CHECK_INT(app.screen, SCR_STREAMING);
+
+  // It could also have been opened since then
+  begin_home(0);
+  press(UI_A);
+  send((ui_event_t){.type = EV_APP_RUNNING, .value = 101});
   CHECK_INT(app.screen, SCR_DIALOG);
-  CHECK_INT(fake.starts, 0);
+  CHECK(strstr(app.dialog.title, "Steam Big Picture") != NULL);
   press(UI_B);
   CHECK_INT(app.screen, SCR_HOME);
 
   press(UI_A);
+  send((ui_event_t){.type = EV_APP_RUNNING, .value = 101});
   press(UI_A); // continue
   CHECK_INT(fake.app_id, 101);
   CHECK_INT(fake.quits, 0);
 
-  begin_home(101);
+  begin_home(0);
   press(UI_A);
+  send((ui_event_t){.type = EV_APP_RUNNING, .value = 101});
   press(UI_DOWN);
   press(UI_A);
   CHECK_INT(fake.quits, 1);
-  CHECK_INT(fake.starts, 0);
-  send((ui_event_t){.type = EV_APP_QUIT});
   CHECK_INT(fake.starts, 1);
+  send((ui_event_t){.type = EV_APP_QUIT});
+  CHECK_INT(fake.starts, 2);
   CHECK_INT(fake.app_id, 100);
 
-  begin_home(999); // not in the list
+  begin_home(0);
   press(UI_A);
+  send((ui_event_t){.type = EV_APP_RUNNING, .value = 999}); // not in the list
   CHECK_INT(app.screen, SCR_DIALOG);
   press(UI_DOWN);
   press(UI_A);
   send((ui_event_t){.type = EV_QUIT_FAILED, .text = "denied"});
   CHECK_INT(app.screen, SCR_DIALOG);
-  CHECK_INT(fake.starts, 0);
+  CHECK_INT(fake.starts, 1);
 }
 
 static void test_autostream_once(void) {

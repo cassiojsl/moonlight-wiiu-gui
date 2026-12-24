@@ -483,15 +483,6 @@ static void start_app(ui_app_t *app, int id)
   app->backend->start(app->request, id, app->config);
 }
 
-static void launch(ui_app_t *app, int id)
-{
-  app->starting_id = id;
-  if (app->current_game != 0 && app->current_game != id)
-    open_running_dialog(app);
-  else
-    start_app(app, id);
-}
-
 static void close_running_app(ui_app_t *app)
 {
   set_screen(app, SCR_STARTING);
@@ -600,7 +591,7 @@ static void home_input(ui_app_t *app, uint32_t pressed)
 
   const ui_app_entry_t *entry = &app->apps[app->selected_app];
   if (pressed & UI_A) {
-    launch(app, entry->id);
+    start_app(app, entry->id);
   } else if (pressed & UI_Y) {
     char text[256];
     snprintf(app->config->default_app, sizeof(app->config->default_app), "%s", entry->name);
@@ -1014,7 +1005,7 @@ static void on_connected(ui_app_t *app, ui_event_t *event)
     const char *wanted = config->default_app[0] != '\0' ? config->default_app : config->last_app;
     int index = find_app(app, wanted);
     if (index >= 0) {
-      launch(app, app->apps[index].id);
+      start_app(app, app->apps[index].id);
     } else if (wanted[0] != '\0') {
       char text[256];
       snprintf(text, sizeof(text), ui_str(STR_DEFAULT_MISSING), wanted);
@@ -1093,6 +1084,10 @@ static void handle_event(ui_app_t *app, ui_event_t *event)
   case EV_STREAM_STARTED:
     app->current_game = app->starting_id;
     set_screen(app, SCR_STREAMING);
+    break;
+  case EV_APP_RUNNING:
+    app->current_game = event->value;
+    open_running_dialog(app);
     break;
   case EV_START_FAILED:
     open_start_error(app, event);

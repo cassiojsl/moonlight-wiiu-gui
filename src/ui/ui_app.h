@@ -64,6 +64,7 @@ typedef enum {
   EV_STAGE,          // value: finished slices, 0 to 8
   EV_STREAM_STARTED,
   EV_START_FAILED,   // value: error code, text: details
+  EV_APP_RUNNING,    // instead of starting. value: id of another app which is open on the PC
   EV_STREAM_ENDED,   // value: error code, 0 if it ended normally
   EV_APP_QUIT,
   EV_QUIT_FAILED,    // text: details
