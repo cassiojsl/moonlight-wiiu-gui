@@ -64,7 +64,7 @@ The stream itself still works like in the original. This version changes what ha
 
 > :information_source: A Wii U LAN Adapter is recommended!
 
-1. [Build](#building-from-source) `moonlight.wuhb` and copy it to `sd:/wiiu/apps/moonlight`. The releases of the original project don't contain this interface.
+1. Download the zip file from the [releases page](https://github.com/cassiojsl/moonlight-wiiu/releases/latest) and extract it to the root of your SD card. Your settings are kept when you update.
 2. Make sure that [Sunshine](https://github.com/LizardByte/Sunshine) is running and that the PC and the Wii U are on the same network.
 3. Start Moonlight. It searches the network, choose your PC once it shows up. If it isn't found, enter its IP address.
 4. Enter the PIN shown on the Wii U on your PC. In Sunshine, open the configuration page and go to the PIN tab.
