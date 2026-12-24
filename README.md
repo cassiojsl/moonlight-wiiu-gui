@@ -42,7 +42,10 @@ Depending on your network connection you need to find a stable bitrate and resol
 Start with 480p, 30 fps and 1.5 Mbps, then slowly increase the bitrate until the stream is no longer stable.
 
 ### The picture looks washed out
-Try the full color range in the video settings.
+Make sure that the color range in the video settings is set to full, which is the default.
+
+### Moonlight freezes or shows an error
+Moonlight writes a short log to `log.txt` in `sd:/wiiu/apps/moonlight`. The log of the previous start is kept as `log-old.txt`. Attach both when reporting a problem.
 
 ### Pairing doesn't work anymore
 Use "Reset pairing" in the connection settings. Every PC has to be paired again afterwards.

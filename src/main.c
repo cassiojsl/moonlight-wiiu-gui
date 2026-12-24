@@ -22,6 +22,7 @@
 #include "ui_screens.h"
 #include "version.h"
 #include "wiiu/backend.h"
+#include "wiiu/log.h"
 #include "wiiu/wiiu.h"
 
 #include <SDL2/SDL.h>
@@ -67,11 +68,14 @@ static ui_lang_t system_language(void) {
 static void begin_stream(void) {
   streaming = true;
   wiiu_proc_set_home_enabled(0);
+  wiiu_stream_begin();
   start_input_thread();
+  wiiu_log("Streaming");
 }
 
 static void end_stream(void) {
   streaming = false;
+  wiiu_log("Leaving the stream");
   stop_input_thread();
   // The frames are gone once the connection is closed
   GX2DrawDone();
@@ -141,6 +145,8 @@ int main(int argc, char* argv[]) {
 
   // The app can be installed without this folder
   mkdir(MOONLIGHT_WIIU_PATH, 0777);
+  wiiu_log_init(MOONLIGHT_WIIU_PATH);
+  wiiu_log("Moonlight %s", VERSION_STRING);
   conf_defaults(&config);
   conf_load(MOONLIGHT_WIIU_PATH "/moonlight.conf", &config);
 
@@ -158,6 +164,7 @@ int main(int argc, char* argv[]) {
       ;
   }
 
+  wiiu_log("Closing");
   if (streaming)
     stop_input_thread();
   wiiu_backend_fini();
@@ -168,6 +175,7 @@ int main(int argc, char* argv[]) {
   wiiu_net_shutdown();
   SDL_QuitSubSystem(SDL_INIT_AUDIO);
   WHBGfxShutdown();
+  wiiu_log("Closed");
   wiiu_proc_shutdown();
 
   return 0;

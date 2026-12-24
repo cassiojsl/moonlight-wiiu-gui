@@ -93,6 +93,7 @@ static int load_server_status(GS_CLIENT hnd, PSERVER_DATA server) {
     int ret;
     char url[4096];
     int i;
+    bool https_no_answer = false;
 
     i = 0;
     do {
@@ -117,6 +118,7 @@ static int load_server_status(GS_CLIENT hnd, PSERVER_DATA server) {
             goto cleanup;
         }
         if (http_request(hnd->http, url, data) != GS_OK) {
+            https_no_answer = i == 0 && http_no_answer(hnd->http);
             ret = GS_IO_ERROR;
             goto cleanup;
         }
@@ -229,6 +231,12 @@ static int load_server_status(GS_CLIENT hnd, PSERVER_DATA server) {
         // Waiting for a computer which is off once is enough
     } while (ret != GS_OK && i < 2 && !http_is_unreachable(hnd->http));
 
+    // HTTP always claims that we aren't paired. That is only true if HTTPS rejected us,
+    // without an answer there is no way to know.
+    if (ret == GS_OK && https_no_answer) {
+        ret = gs_set_error(GS_IO_ERROR, "The secure port of the PC (%d) doesn't answer", server->port - 5);
+    }
+
     if (ret == GS_OK && !server->unsupported) {
         if (server->serverMajorVersion > MAX_SUPPORTED_GFE_VERSION) {
             ret = gs_set_error(GS_UNSUPPORTED_VERSION, "Ensure you're running the latest version of Moonlight "
@@ -324,6 +332,7 @@ int gs_pair(GS_CLIENT hnd, PSERVER_DATA server, const char *pin) {
     char *result = NULL;
     char url[5120];
     HTTP_DATA *data = NULL;
+    bool requested = false;
 
     mbedtls_entropy_context entropy;
     mbedtls_entropy_init(&entropy);
@@ -373,6 +382,7 @@ int gs_pair(GS_CLIENT hnd, PSERVER_DATA server, const char *pin) {
     construct_url(hnd, url, sizeof(url), false, server, "pair",
                   "devicename=roth&updateState=1&phrase=getservercert&salt=%s&clientcert=%s", salt_hex, hnd->cert_hex);
     data = http_data_alloc();
+    requested = true;
 
     if ((ret = http_request(hnd->http, url, data)) != GS_OK) {
         gs_set_error(ret, "Failed to request pairing. Check connection.");
@@ -613,7 +623,8 @@ int gs_pair(GS_CLIENT hnd, PSERVER_DATA server, const char *pin) {
     server->paired = true;
 
     cleanup:
-    if (ret != GS_OK) {
+    // Don't touch an existing pairing if nothing was requested
+    if (ret != GS_OK && requested) {
         gs_unpair(hnd, server);
     }
 

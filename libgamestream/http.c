@@ -38,6 +38,7 @@
 struct HTTP_T {
     CURL *curl;
     bool unreachable;
+    bool no_answer;
     volatile bool cancelled;
 };
 
@@ -94,6 +95,7 @@ HTTP *http_create(const char *keydir) {
     http->curl = curl;
     http->cancelled = false;
     http->unreachable = false;
+    http->no_answer = false;
     curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, progress_fn);
     curl_easy_setopt(curl, CURLOPT_XFERINFODATA, http);
     curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);
@@ -121,6 +123,7 @@ int http_request(HTTP *http, char *url, HTTP_DATA *data) {
     CURLcode res = curl_easy_perform(curl);
     double connect_time = 0;
     curl_easy_getinfo(curl, CURLINFO_CONNECT_TIME, &connect_time);
+    http->no_answer = res == CURLE_OPERATION_TIMEDOUT || res == CURLE_COULDNT_CONNECT;
     http->unreachable = res == CURLE_COULDNT_RESOLVE_HOST || (res == CURLE_OPERATION_TIMEDOUT && connect_time == 0);
 
     if (res != CURLE_OK) {
@@ -146,6 +149,10 @@ void http_destroy(HTTP *http) {
 void http_set_timeout(HTTP *http, int timeout) {
     assert(http != NULL);
     curl_easy_setopt(http->curl, CURLOPT_TIMEOUT, timeout);
+}
+
+bool http_no_answer(const HTTP *http) {
+    return http->no_answer;
 }
 
 bool http_is_unreachable(const HTTP *http) {

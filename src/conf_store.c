@@ -1,6 +1,7 @@
 // Reads and writes moonlight.conf
 #include "conf_store.h"
 
+#include <unistd.h>
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -70,7 +71,8 @@ void conf_defaults(PCONFIGURATION config) {
   config->stream.packetSize = 1392;
   config->stream.streamingRemotely = STREAM_CFG_AUTO;
   config->stream.audioConfiguration = AUDIO_CONFIGURATION_STEREO;
-  config->stream.colorRange = COLOR_RANGE_LIMITED;
+  // The shader expects full range
+  config->stream.colorRange = COLOR_RANGE_FULL;
   // The Wii U only decodes H264
   config->stream.supportedVideoFormats = VIDEO_FORMAT_H264;
   // TODO test how slow audio encryption is
@@ -175,7 +177,7 @@ static void set_value(PCONFIGURATION config, conf_key_t key, const char *value) 
     break;
   }
   case KEY_COLOR_RANGE:
-    config->stream.colorRange = strcasecmp(value, "full") == 0 ? COLOR_RANGE_FULL : COLOR_RANGE_LIMITED;
+    config->stream.colorRange = strcasecmp(value, "limited") == 0 ? COLOR_RANGE_LIMITED : COLOR_RANGE_FULL;
     break;
   case KEY_GAMEPAD_VIDEO:
     config->gamepad_video = strcasecmp(value, "false") != 0;
@@ -537,7 +539,9 @@ bool conf_save(const char *path, const CONFIGURATION *config) {
   }
 
   free(data);
-  bool ok = !ferror(file);
+  // Has to be on the card before the old file is replaced
+  bool ok = fflush(file) == 0 && !ferror(file);
+  fsync(fileno(file));
   ok = fclose(file) == 0 && ok;
   if (!ok)
     return false;

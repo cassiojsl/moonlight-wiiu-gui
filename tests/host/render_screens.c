@@ -213,11 +213,15 @@ static void other_screens(const char *suffix) {
   begin();
   send((ui_event_t){.type = EV_CONNECTED, .status = HOST_NEEDS_PAIRING, .text = "PC", .current_game = 5});
   SHOT("x21-pair-busy");
-  settings(SEC_VIDEO, 2, name);
+  home(1);
+  press(UI_A);
+  send((ui_event_t){.type = EV_START_FAILED, .value = -5, .text = "Bad status 503: Failed to initialize video capture/encoding. Is a display connected?"});
+  SHOT("x22-resume-failed");
+  settings(SEC_VIDEO, 2, "x0-unused");
   SHOT("x17-video");
-  settings(SEC_CONTROLS, 2, name);
+  settings(SEC_CONTROLS, 2, "x0-unused");
   SHOT("x18-controls");
-  settings(SEC_SESSION, 0, name);
+  settings(SEC_SESSION, 0, "x0-unused");
   SHOT("x19-session");
 }
 

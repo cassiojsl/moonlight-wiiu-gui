@@ -13,6 +13,8 @@
  * along with Moonlight; if not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <stdbool.h>
+#include <unistd.h>
 #include "mkcert.h"
 
 #include "errors.h"
@@ -87,6 +89,15 @@ static int mkcert_generate_impl(mbedtls_pk_context *key, mbedtls_x509write_cert 
     return ret;
 }
 
+// Makes sure that the keys survive when the power is cut right afterwards
+static int finish_file(FILE *f, const char *text) {
+    bool ok = fwrite(text, strlen(text), 1, f) == 1;
+    ok = fflush(f) == 0 && ok;
+    fsync(fileno(f));
+    ok = fclose(f) == 0 && ok;
+    return ok ? 0 : gs_set_error(GS_IO_ERROR, "Failed to write the keys");
+}
+
 int mkcert_generate(const char *certFile, const char *keyFile) {
     int ret;
     FILE *f;
@@ -125,9 +136,9 @@ int mkcert_generate(const char *certFile, const char *keyFile) {
         ret = gs_set_error(GS_IO_ERROR, "Failed to open keyFile %s for writing", keyFile);
         goto finally;
     }
-    fwrite(buf, strlen(buf), 1, f);
-    fflush(f);
-    fclose(f);
+    if ((ret = finish_file(f, buf)) != 0) {
+        goto finally;
+    }
 
     if ((ret = mbedtls_x509write_crt_pem(&crt, (unsigned char *) buf, 4096, mbedtls_ctr_drbg_random, &ctr_drbg)) != 0) {
         mbedtls_strerror(ret, buf, 512);
@@ -140,9 +151,7 @@ int mkcert_generate(const char *certFile, const char *keyFile) {
         ret = gs_set_error(GS_IO_ERROR, "Failed to open certFile %s for writing", certFile);
         goto finally;
     }
-    fwrite(buf, strlen(buf), 1, f);
-    fflush(f);
-    fclose(f);
+    ret = finish_file(f, buf);
 
     finally:
     mbedtls_pk_free(&key);

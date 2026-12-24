@@ -6,6 +6,7 @@
 #include <h264/decode.h>
 #include <gx2/utils.h>
 #include <gx2/mem.h>
+#include <coreinit/cache.h>
 
 #include <unistd.h>
 #include <stdbool.h>
@@ -70,7 +71,9 @@ static void createYUVTextures(GX2Texture* yPlane, GX2Texture* uvPlane, uint32_t 
   GX2InitTextureRegs(uvPlane);
 
   yPlane->surface.image = memalign(H264_MEM_ALIGNMENT, H264_FRAME_SIZE(H264_FRAME_PITCH(width), height));
-  GX2Invalidate(GX2_INVALIDATE_MODE_CPU_TEXTURE, yPlane->surface.image, H264_FRAME_SIZE(H264_FRAME_PITCH(width), height));
+  // Not GX2Invalidate, which sends commands to the GPU. Only the main thread may do that.
+  if (yPlane->surface.image != NULL)
+    DCFlushRange(yPlane->surface.image, H264_FRAME_SIZE(H264_FRAME_PITCH(width), height));
 
   uvPlane->surface.image = yPlane->surface.image + yPlane->surface.imageSize;
 }
@@ -125,6 +128,10 @@ static int wiiu_decoder_setup(int videoFormat, int width, int height, int redraw
 
   for (int i = 0; i < NUM_BUFFERS; i++) {
     createYUVTextures(&textures[i].yTex, &textures[i].uvTex, width, height);
+    if (textures[i].yTex.surface.image == NULL) {
+      fprintf(stderr, "Not enough memory\n");
+      return -1;
+    }
 
     res = H264DECCheckMemSegmentation(textures[i].yTex.surface.image, H264_FRAME_SIZE(H264_FRAME_PITCH(width), height));
     if (res != 0) {

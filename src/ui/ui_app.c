@@ -267,6 +267,9 @@ static void open_start_error(ui_app_t *app, const ui_event_t *event)
   if (event->text[0] != '\0')
     snprintf(dialog->detail + length, sizeof(dialog->detail) - length, ". %s", event->text);
   add_option(dialog, ACT_RETRY, STR_RETRY, "");
+  // It was already open and maybe can't be continued
+  if (app->current_game != 0 && app->current_game == app->starting_id)
+    add_option(dialog, ACT_CLOSE_AND_OPEN, STR_CLOSE_AND_RETRY, "");
   add_option(dialog, ACT_VIDEO_SETTINGS, STR_OPEN_VIDEO_SETTINGS, "");
   add_option(dialog, ACT_REFRESH, STR_BACK_HOME, "");
 }
@@ -671,7 +674,7 @@ static void keypad_input(ui_app_t *app, uint32_t pressed)
   } else if (pressed & UI_B) {
     if (app->field != FIELD_NEW_HOST)
       set_screen(app, SCR_EDIT_HOST);
-    else if (app->config->host_count > 0)
+    else
       open_hosts(app);
   }
 }

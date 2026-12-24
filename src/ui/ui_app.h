@@ -123,7 +123,7 @@ typedef struct {
   struct {
     char text[192];
     ui_action_t action;
-  } options[3];
+  } options[4];
   int option_count;
   int selected;
   ui_action_t back;

@@ -21,6 +21,7 @@
 
 #include <SDL2/SDL.h>
 #include <SDL2/SDL_audio.h>
+#include <coreinit/thread.h>
 
 #include <stdio.h>
 #include <opus/opus_multistream.h>
@@ -71,7 +72,13 @@ static void sdl_renderer_cleanup() {
   }
 
   if (dev != 0) {
+    // SDL opens the device on this core but doesn't take care of it when closing.
+    // Closing it on another one can freeze the console.
+    OSThread *thread = OSGetCurrentThread();
+    uint32_t affinity = OSGetThreadAffinity(thread);
+    OSSetThreadAffinity(thread, OS_THREAD_ATTRIB_AFFINITY_CPU1);
     SDL_CloseAudioDevice(dev);
+    OSSetThreadAffinity(thread, affinity);
     dev = 0;
   }
 }

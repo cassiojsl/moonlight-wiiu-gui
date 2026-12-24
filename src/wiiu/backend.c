@@ -1,6 +1,7 @@
 #include "backend.h"
 #include "wiiu.h"
 #include "job_queue.h"
+#include "log.h"
 #include "connection.h"
 #include "conf_store.h"
 #include "ui_image.h"
@@ -24,8 +25,8 @@
 #define STACK_SIZE (4 * 1024 * 1024)
 
 // In seconds
-#define TIMEOUT_PROBE 3
-#define TIMEOUT_REQUEST 5
+#define TIMEOUT_PROBE 5
+#define TIMEOUT_REQUEST 10
 #define TIMEOUT_COVER 10
 #define TIMEOUT_PAIR 60
 
@@ -98,6 +99,7 @@ static void post_failure(ui_event_type_t type, uint32_t request, int value)
   ui_event_t event = {.type = type, .request = request, .value = value};
   snprintf(event.text, sizeof(event.text), "%s", gs_get_error_message());
   printf("Request failed: %s\n", event.text);
+  wiiu_log("Failed (event %d, code %d): %s", type, value, event.text);
   post(&event);
 }
 
@@ -121,6 +123,7 @@ bool wiiu_backend_poll(ui_event_t *event)
 
 void wiiu_backend_stream_stage(int stage)
 {
+  wiiu_log("Stage: %s", LiGetStageName(stage));
   ui_event_t event = {
     .type = EV_STAGE,
     .request = stream_request,
@@ -135,6 +138,7 @@ void wiiu_backend_stream_stage(int stage)
 
 void wiiu_backend_stream_stage_failed(int stage, int error)
 {
+  wiiu_log("Stage failed: %s, code %d", LiGetStageName(stage), error);
   failed_stage = stage;
   stage_error = error;
 }
@@ -148,6 +152,8 @@ static void post_ended_locked(int error)
 
 void wiiu_backend_stream_ended(int error)
 {
+  if (error != 0)
+    wiiu_log("Connection lost, code %d", error);
   OSLockMutex(&mutex);
   if (stream_state == STREAM_RUNNING) {
     post_ended_locked(error);
@@ -175,6 +181,8 @@ static bool ensure_client(void)
     return true;
 
   GS_CLIENT new_client = gs_new(key_path);
+  if (new_client == NULL)
+    wiiu_log("Can't load the keys: %s", gs_get_error_message());
   if (new_client == NULL && gs_get_error(NULL) == GS_BAD_CONF && gs_conf_init(key_path) == GS_OK)
     new_client = gs_new(key_path);
   set_client(new_client);
@@ -233,6 +241,9 @@ static void run_connect(const job_t *job)
   }
 
   event.status = status_of(GS_OK, &server);
+  wiiu_log("Connected, paired: %d, open on the PC: %d", server.paired, server.currentGame);
+  if (!server.paired)
+    wiiu_log("Reason: %s", gs_get_error_message());
   event.current_game = server.currentGame;
   if (server.hostname != NULL)
     snprintf(event.text, sizeof(event.text), "%s", server.hostname);
@@ -252,8 +263,10 @@ static void run_connect(const job_t *job)
 static void run_pair(const job_t *job)
 {
   gs_set_timeout(client, TIMEOUT_PAIR);
-  if (gs_pair(client, &server, job->pin) == GS_OK)
+  if (gs_pair(client, &server, job->pin) == GS_OK) {
+    wiiu_log("Paired");
     post_simple(EV_PAIRED, job->request);
+  }
   else
     post_failure(EV_PAIR_FAILED, job->request, 0);
 }
@@ -288,14 +301,18 @@ static void run_start(job_t *job)
   ended_early = false;
   OSUnlockMutex(&mutex);
 
+  wiiu_log("Start: %dx%d, %d fps, %d kbps, color range %d", stream->width, stream->height, stream->fps,
+           stream->bitrate, stream->colorRange);
   // Whether to launch or to resume depends on what is running now, not on what was running earlier
   gs_set_timeout(client, TIMEOUT_REQUEST);
   int result = gs_get_status(client, &server, server_address, server.port, true);
+  wiiu_log("Status %d, open on the PC: %d, wanted: %d", result, server.currentGame, job->value);
   if (result == GS_OK && server.currentGame != 0 && server.currentGame != job->value)
     result = gs_set_error(GS_WRONG_STATE, "Another application is open on the PC");
   if (result == GS_OK)
     result = gs_start_app(client, &server, stream, job->value, server.isGfe, false,
                           job->config.localaudio, gamepad_mask);
+  wiiu_log("PC answered with %d", result);
   if (result == GS_OK && !quitting) {
     wiiu_stream_reset();
     failed_stage = STAGE_NONE;
@@ -328,7 +345,9 @@ static void run_stop(const job_t *job)
 {
   if (!connection_open)
     return;
+  wiiu_log("Closing the connection");
   LiStopConnection();
+  wiiu_log("Connection closed");
   connection_open = false;
   wiiu_stream_reset();
   if (job->value) {

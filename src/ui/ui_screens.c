@@ -357,8 +357,7 @@ static void draw_keypad(ui_app_t *app)
   int x = hint(app, LEFT, "A", UI_A, STR_HINT_TYPE);
   x = hint(app, x, "Y", UI_Y, STR_HINT_DELETE);
   hint(app, x, "+", UI_PLUS, is_new ? STR_CONNECT : STR_SAVE);
-  if (!is_new || app->config->host_count > 0)
-    hint_right(app, "B", UI_B, STR_HINT_BACK);
+  hint_right(app, "B", UI_B, STR_HINT_BACK);
 }
 
 // Screens with the big logo have their text on the right of it

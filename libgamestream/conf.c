@@ -7,6 +7,7 @@
 #include "http.h"
 
 #include <errno.h>
+#include <unistd.h>
 #include <string.h>
 #include <stdio.h>
 
@@ -118,6 +119,8 @@ int init_unique_id(const char *keydir) {
         fclose(fd);
         return ret;
     }
+    fflush(fd);
+    fsync(fileno(fd));
     fclose(fd);
     return GS_OK;
 }

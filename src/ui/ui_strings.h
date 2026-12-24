@@ -67,6 +67,7 @@ typedef enum { LANG_EN, LANG_PT, LANG_COUNT } ui_lang_t;
   X(STR_RUNNING_BODY, "To open %s, the current application has to be closed. Anything not saved in it will be lost.", \
     "Para abrir %s é preciso fechar o app atual. O que não foi salvo nele será perdido.") \
   X(STR_CONTINUE_APP, "Continue %s", "Continuar %s") \
+  X(STR_CLOSE_AND_RETRY, "Close it on the PC and open it again", "Fechar no PC e abrir de novo") \
   X(STR_CLOSE_AND_OPEN, "Close it and open %s", "Fechar e abrir %s") \
   X(STR_QUIT_FAILED, "The PC didn't close %s", "O PC não fechou %s") \
   X(STR_QUIT_FAILED_BODY, "It may have been opened by another device. Close it on the PC and try again.", \
@@ -121,7 +122,7 @@ typedef enum { LANG_EN, LANG_PT, LANG_COUNT } ui_lang_t;
   X(STR_BITRATE_HELP, "Lower it if the picture stutters", "Diminua se a imagem travar") \
   X(STR_BITRATE_AUTO, "Automatic (%s)", "Automática (%s)") \
   X(STR_COLOR_RANGE, "Color range", "Faixa de cores") \
-  X(STR_COLOR_RANGE_HELP, "Try full if the picture looks washed out", "Tente a completa se a imagem parecer lavada") \
+  X(STR_COLOR_RANGE_HELP, "Try limited if dark areas lose detail", "Tente a limitada se as sombras perderem detalhes") \
   X(STR_LIMITED, "Limited", "Limitada") \
   X(STR_FULL, "Full", "Completa") \
   X(STR_GAMEPAD_VIDEO, "Video on the GamePad", "Vídeo no GamePad") \

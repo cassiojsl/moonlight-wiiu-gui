@@ -154,6 +154,12 @@ void wiiu_stream_fini(void)
   WHBGfxFreeShaderGroup(&shaderGroup);
 }
 
+void wiiu_stream_begin(void)
+{
+  // The frames could be where other textures were before
+  GX2Invalidate(GX2_INVALIDATE_MODE_TEXTURE, NULL, 0xffffffff);
+}
+
 void wiiu_stream_reset(void)
 {
   OSFastMutex_Lock(&queueMutex);

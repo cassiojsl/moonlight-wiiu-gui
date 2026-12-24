@@ -40,6 +40,9 @@ void http_destroy(HTTP *http);
 
 void http_set_timeout(HTTP *http, int timeout);
 
+// Whether the last request got no answer at all, unlike one that was rejected
+bool http_no_answer(const HTTP *http);
+
 // Whether the last request never reached the host
 bool http_is_unreachable(const HTTP *http);
 

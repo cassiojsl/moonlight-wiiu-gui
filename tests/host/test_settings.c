@@ -65,8 +65,8 @@ static void test_every_option(void) {
   check_values(SEC_VIDEO, 2, VALUES("Automatic (5 Mbps)", "1 Mbps", "1.5 Mbps", "2 Mbps", "3 Mbps", "4 Mbps",
                                     "5 Mbps", "6 Mbps", "8 Mbps", "10 Mbps", "13 Mbps", "15 Mbps", "20 Mbps"));
   CHECK_INT(config.stream.bitrate, 20000);
-  check_values(SEC_VIDEO, 3, VALUES("Limited", "Full"));
-  CHECK_INT(config.stream.colorRange, COLOR_RANGE_FULL);
+  check_values(SEC_VIDEO, 3, VALUES("Full", "Limited"));
+  CHECK_INT(config.stream.colorRange, COLOR_RANGE_LIMITED);
   check_values(SEC_VIDEO, 4, VALUES("Off", "On"));
   CHECK(config.gamepad_video);
 

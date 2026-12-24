@@ -37,7 +37,7 @@ static void test_defaults(void) {
   CHECK_INT(c.stream.packetSize, 1392);
   CHECK_INT(c.stream.streamingRemotely, STREAM_CFG_AUTO);
   CHECK_INT(c.stream.audioConfiguration, AUDIO_CONFIGURATION_STEREO);
-  CHECK_INT(c.stream.colorRange, COLOR_RANGE_LIMITED);
+  CHECK_INT(c.stream.colorRange, COLOR_RANGE_FULL);
   CHECK_INT(c.touch_sensitivity, 100);
   CHECK(c.gamepad_video);
   CHECK_INT(c.mouse_mode, MOUSE_MODE_RELATIVE);

@@ -72,8 +72,6 @@ static void test_first_run(void) {
   begin(0);
   ui_app_init(&app, &config, &fake_backend);
   CHECK_INT(app.screen, SCR_KEYPAD);
-  press(UI_B); // nowhere to go
-  CHECK_INT(app.screen, SCR_KEYPAD);
 
   type("192.168.164");
   CHECK_STR(app.input, "192.168.164");
@@ -339,6 +337,42 @@ static void test_error_actions(void) {
   CHECK_INT(app.screen, SCR_DIALOG);
   CHECK(strstr(app.dialog.title, "Desktop") != NULL);
   CHECK(strstr(app.dialog.detail, "App start request failed") != NULL);
+}
+
+static void test_resume_failed(void) {
+  // The app was left open on the PC and can't be continued
+  begin_home(100); // Desktop is open
+  press(UI_A);
+  CHECK_INT(app.screen, SCR_STARTING);
+  int starts = fake.starts;
+  send((ui_event_t){.type = EV_START_FAILED, .value = -5});
+  CHECK_INT(app.dialog.option_count, 4);
+  CHECK_INT(app.dialog.options[1].action, ACT_CLOSE_AND_OPEN);
+  press(UI_DOWN);
+  press(UI_A);
+  CHECK_INT(fake.quits, 1);
+  send((ui_event_t){.type = EV_APP_QUIT});
+  CHECK_INT(fake.starts, starts + 1);
+
+  // Nothing to close if it wasn't running
+  begin_home(0);
+  press(UI_A);
+  send((ui_event_t){.type = EV_START_FAILED, .value = -5});
+  CHECK_INT(app.dialog.option_count, 3);
+}
+
+static void test_leave_keypad_without_hosts(void) {
+  begin(0);
+  ui_app_init(&app, &config, &fake_backend);
+  CHECK_INT(app.screen, SCR_KEYPAD);
+  press(UI_B);
+  CHECK_INT(app.screen, SCR_HOSTS);
+  press(UI_PLUS);
+  CHECK_INT(app.screen, SCR_SETTINGS);
+  press(UI_B);
+  CHECK_INT(app.screen, SCR_HOSTS);
+  press(UI_A);
+  CHECK_INT(app.screen, SCR_KEYPAD);
 }
 
 static void test_stale_event(void) {
@@ -635,6 +669,8 @@ int main(void) {
   RUN(test_autostream_once);
   RUN(test_low_bitrate_retry);
   RUN(test_error_actions);
+  RUN(test_resume_failed);
+  RUN(test_leave_keypad_without_hosts);
   RUN(test_stale_event);
   RUN(test_empty_apps);
   RUN(test_many_apps);

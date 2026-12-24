@@ -18,6 +18,8 @@
 
 void wiiu_stream_init(void);
 // Forgets all queued frames, needed before every new stream
+// Has to be called by the main thread before the first frame is drawn
+void wiiu_stream_begin(void);
 void wiiu_stream_reset(void);
 void wiiu_stream_draw(void);
 void wiiu_stream_set_gamepad_video(bool enabled);
