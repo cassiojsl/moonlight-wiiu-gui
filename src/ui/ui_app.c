@@ -9,7 +9,10 @@
 
 #define COVER_DISTANCE 6
 #define FADE_MS 300
-#define FADE_STEP_MS 60
+#define SLIDE_MS 60 // the distance shrinks to a third in this time
+#define SLIDE_MAX 5
+// Loading something or drawing can take a while, nothing should jump because of that
+#define STEP_MAX_MS 60
 #define COVER_MAX 48
 #define SHORT_NAME 40
 
@@ -359,6 +362,7 @@ void ui_app_ask_reset_keys(ui_app_t *app)
 static void open_home(ui_app_t *app)
 {
   set_screen(app, SCR_HOME);
+  app->slide = 0;
   // The limit could have changed
   if (app->app_count > 0 && !ui_app_shown(app, app->selected_app))
     app->selected_app = 0;
@@ -543,6 +547,16 @@ static void run_action(ui_app_t *app, ui_action_t action)
 
 // Input -------------------------------------------------------------------
 
+// The covers start where they were and move to their new place
+static void select_app(ui_app_t *app, int index)
+{
+  int dir = index > app->selected_app ? 1 : -1;
+  for (int i = app->selected_app; i != index && i >= 0; i = ui_app_next(app, i, dir))
+    app->slide += dir * UI_SLIDE_ONE;
+  app->slide = clamp(app->slide, -SLIDE_MAX * UI_SLIDE_ONE, SLIDE_MAX * UI_SLIDE_ONE);
+  app->selected_app = index;
+}
+
 static void home_input(ui_app_t *app, uint32_t pressed)
 {
   if (pressed & UI_X) {
@@ -566,7 +580,7 @@ static void home_input(ui_app_t *app, uint32_t pressed)
     selected = app->selected_app;
   if (selected != app->selected_app)
     app->notice[0] = '\0';
-  app->selected_app = selected;
+  select_app(app, selected);
   request_covers(app);
 
   const ui_app_entry_t *entry = &app->apps[app->selected_app];
@@ -824,7 +838,7 @@ static void select_item(ui_app_t *app, int item)
 {
   switch (app->screen) {
   case SCR_HOME:
-    app->selected_app = clamp(item, 0, app->app_count - 1);
+    select_app(app, clamp(item, 0, app->app_count - 1));
     break;
   case SCR_HOSTS:
     app->selected_host = clamp(item, 0, app->config->host_count + 1);
@@ -1161,9 +1175,14 @@ void ui_app_pause(ui_app_t *app)
 
 bool ui_app_tick(ui_app_t *app, unsigned elapsed_ms)
 {
-  bool changed = false;
-  // Loading something or drawing can take a while, the fade shouldn't be over because of that
-  int step = (int) (elapsed_ms > FADE_STEP_MS ? FADE_STEP_MS : elapsed_ms) * 255 / FADE_MS;
+  int elapsed = elapsed_ms > STEP_MAX_MS ? STEP_MAX_MS : (int) elapsed_ms;
+  int step = elapsed * 255 / FADE_MS;
+  app->slid = app->slide != 0;
+  if (elapsed > 0)
+    app->slide = app->slide * SLIDE_MS / (SLIDE_MS + elapsed);
+  if (abs(app->slide) < UI_SLIDE_ONE / 200)
+    app->slide = 0;
+  bool changed = app->slid;
   for (int i = 0; i < app->app_count; i++) {
     ui_app_entry_t *entry = &app->apps[i];
     entry->cover_changed = entry->cover.px != NULL && entry->cover_opacity < 255;

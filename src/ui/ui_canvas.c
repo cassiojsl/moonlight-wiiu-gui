@@ -162,6 +162,28 @@ void ui_outline(ui_rect_t rect, int radius, int width, ui_color_t color)
   }
 }
 
+void ui_draw_image_fast(ui_rect_t dst, const ui_image_t *image, int opacity)
+{
+  if (dst.w <= 0 || dst.h <= 0 || image->px == NULL)
+    return;
+
+  ui_rect_t c = clip(dst);
+  int step = image->w * 65536 / dst.w;
+  for (int y = c.y; y < c.y + c.h; y++) {
+    const uint8_t *row = image->px + (y - dst.y) * image->h / dst.h * image->w * 4;
+    uint8_t *p = pixels + (y * UI_W + c.x) * 4;
+    int sx = (c.x - dst.x) * step + step / 2;
+    bool corner_row = y < dst.y + IMAGE_RADIUS || y >= dst.y + dst.h - IMAGE_RADIUS;
+    for (int x = c.x; x < c.x + c.w; x++, p += 4, sx += step) {
+      const uint8_t *v = row + (sx >> 16) * 4;
+      int alpha = opacity;
+      if (corner_row && (x < dst.x + IMAGE_RADIUS || x >= dst.x + dst.w - IMAGE_RADIUS))
+        alpha = to_alpha(rounded_coverage(dst, IMAGE_RADIUS, x, y)) * opacity / 255;
+      blend(p, (ui_color_t){v[0], v[1], v[2], v[3]}, alpha);
+    }
+  }
+}
+
 void ui_draw_image(ui_rect_t dst, const ui_image_t *image, int opacity)
 {
   if (dst.w <= 0 || dst.h <= 0 || image->px == NULL)
@@ -174,6 +196,7 @@ void ui_draw_image(ui_rect_t dst, const ui_image_t *image, int opacity)
     sy = sy < 0 ? 0 : sy;
     int y0 = sy >> 8, fy = sy & 255;
     int y1 = y0 + 1 < image->h ? y0 + 1 : y0;
+    bool corner_row = y < dst.y + IMAGE_RADIUS || y >= dst.y + dst.h - IMAGE_RADIUS;
     for (int x = c.x; x < c.x + c.w; x++) {
       int sx = ((2 * (x - dst.x) + 1) * image->w * 128) / dst.w - 128;
       sx = sx < 0 ? 0 : sx;
@@ -187,8 +210,10 @@ void ui_draw_image(ui_rect_t dst, const ui_image_t *image, int opacity)
       for (int i = 0; i < 4; i++)
         v[i] = ((a[i] * (256 - fx) + b[i] * fx) * (256 - fy) +
                 (d[i] * (256 - fx) + e[i] * fx) * fy) >> 16;
-      float coverage = rounded_coverage(dst, IMAGE_RADIUS, x, y);
-      blend(pixels + (y * UI_W + x) * 4, (ui_color_t){v[0], v[1], v[2], v[3]}, to_alpha(coverage) * opacity / 255);
+      int alpha = opacity;
+      if (corner_row && (x < dst.x + IMAGE_RADIUS || x >= dst.x + dst.w - IMAGE_RADIUS))
+        alpha = to_alpha(rounded_coverage(dst, IMAGE_RADIUS, x, y)) * opacity / 255;
+      blend(pixels + (y * UI_W + x) * 4, (ui_color_t){v[0], v[1], v[2], v[3]}, alpha);
     }
   }
 }

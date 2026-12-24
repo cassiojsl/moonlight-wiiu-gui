@@ -151,6 +151,9 @@ typedef struct {
 
 #define UI_MAX_AREAS 64
 
+// The distance from one cover to the next
+#define UI_SLIDE_ONE 1024
+
 // Added to the index of a section to use it as an item
 #define UI_ITEM_SECTION 100
 
@@ -177,6 +180,8 @@ typedef struct {
   ui_app_entry_t *apps;
   int app_count;
   int selected_app;
+  int slide;  // how far the covers are from their place, a positive value is to the right
+  bool slid;  // by the last tick
   bool autostream_pending;
 
   host_status_t host_status[HOST_MAX];
@@ -229,7 +234,7 @@ void ui_app_save_changes(ui_app_t *app);
 // Returns true if the screen has to be drawn again
 bool ui_app_take_dirty(ui_app_t *app);
 
-// Continues the fading of covers, returns true if one of them changed
+// Continues moving and fading the covers, returns true if one of them changed
 bool ui_app_tick(ui_app_t *app, unsigned elapsed_ms);
 
 // The apps on the start screen: the first ones up to the limit and the default, the last used and the open one

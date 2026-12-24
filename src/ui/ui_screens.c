@@ -140,15 +140,16 @@ static void notice(const ui_app_t *app, ui_rect_t rect)
 
 // Screens -----------------------------------------------------------------
 
-static void draw_cover(const ui_app_entry_t *entry, ui_rect_t rect)
+static void draw_cover(const ui_app_entry_t *entry, ui_rect_t rect, bool moving)
 {
+  void (*draw_image)(ui_rect_t, const ui_image_t *, int) = moving ? ui_draw_image_fast : ui_draw_image;
   static const ui_color_t colors[] = {
     {0x1f, 0x6f, 0x8b, 255}, {0x8a, 0x3b, 0x6b, 255}, {0x2f, 0x7a, 0x56, 255},
     {0xa0, 0x57, 0x2a, 255}, {0x4a, 0x56, 0xa6, 255}, {0x6b, 0x6b, 0x7a, 255},
   };
 
   if (entry->cover.px != NULL && entry->cover_opacity == 255) {
-    ui_draw_image(rect, &entry->cover, 255);
+    draw_image(rect, &entry->cover, 255);
     return;
   }
 
@@ -168,39 +169,82 @@ static void draw_cover(const ui_app_entry_t *entry, ui_rect_t rect)
     height = rect.h - 24;
   ui_text_wrap((ui_rect_t){rect.x + 18, rect.y + rect.h - 14 - height, rect.w - 36, 0},
                24 | UI_BOLD, WHITE, name);
-  ui_draw_image(rect, &entry->cover, entry->cover_opacity);
+  draw_image(rect, &entry->cover, entry->cover_opacity);
 }
 
-// Goes through the covers on the start screen from the left to the right, starts with index -1
-static bool next_cover(const ui_app_t *app, int *index, ui_rect_t *rect)
+// The place of a cover, 0 is the selected one, 1 the next one
+static ui_rect_t cover_place(int position)
 {
-  int selected = app->selected_app, previous = ui_app_next(app, selected, -1);
-  if (*index < 0 && previous >= 0) {
-    *index = previous;
-    *rect = (ui_rect_t){-160, 158, 200, 300};
-  } else if (*index < selected) {
-    *index = selected;
-    *rect = (ui_rect_t){LEFT, 128, COVER_W, COVER_H};
-  } else {
-    rect->x = *index == selected ? 340 : rect->x + 224;
-    *index = ui_app_next(app, *index, 1);
-    *rect = (ui_rect_t){rect->x, 158, 200, 300};
+  if (position == 0)
+    return (ui_rect_t){LEFT, 128, COVER_W, COVER_H};
+  return (ui_rect_t){position < 0 ? 64 + position * 224 : 116 + position * 224, 158, 200, 300};
+}
+
+// The same while the covers move
+static ui_rect_t moving_place(int position, int slide)
+{
+  int at = position * UI_SLIDE_ONE + slide;
+  int before = at >= 0 ? at / UI_SLIDE_ONE : -((UI_SLIDE_ONE - 1 - at) / UI_SLIDE_ONE);
+  int part = at - before * UI_SLIDE_ONE;
+  ui_rect_t a = cover_place(before), b = cover_place(before + 1);
+  return (ui_rect_t){a.x + (b.x - a.x) * part / UI_SLIDE_ONE, a.y + (b.y - a.y) * part / UI_SLIDE_ONE,
+                     a.w + (b.w - a.w) * part / UI_SLIDE_ONE, a.h + (b.h - a.h) * part / UI_SLIDE_ONE};
+}
+
+static void draw_covers(ui_app_t *app, bool only_changed)
+{
+  // Start with the first one which could be visible
+  int index = app->selected_app, position = 0;
+  for (int i = ui_app_next(app, index, -1); i >= 0 && moving_place(position, app->slide).x > 0;
+       i = ui_app_next(app, i, -1)) {
+    index = i;
+    position--;
   }
-  return *index >= 0 && rect->x < UI_W;
+  for (; index >= 0; index = ui_app_next(app, index, 1), position++) {
+    ui_rect_t rect = moving_place(position, app->slide);
+    if (rect.x >= UI_W)
+      break;
+    if (only_changed && !app->apps[index].cover_changed)
+      continue;
+    if (only_changed)
+      ui_fill(rect, 0, BASE);
+    draw_cover(&app->apps[index], rect, app->slide != 0);
+  }
+
+  // Stays in its place
+  if (!only_changed) {
+    ui_rect_t rect = cover_place(0);
+    ui_outline((ui_rect_t){rect.x - 12, rect.y - 12, rect.w + 24, rect.h + 24}, 12, 6, WHITE);
+  }
 }
 
-void ui_draw_fading(ui_app_t *app)
+static void add_cover_areas(ui_app_t *app)
 {
-  ui_rect_t rect = {0};
-  int index = -1;
+  ui_rect_t rect = cover_place(-1);
+  if (ui_app_next(app, app->selected_app, -1) >= 0)
+    ui_app_add_area(app, (ui_rect_t){0, rect.y, 46, rect.h}, -1, UI_LEFT);
+  ui_app_add_area(app, cover_place(0), app->selected_app, UI_A);
+  int position = 1;
+  for (int i = ui_app_next(app, app->selected_app, 1); i >= 0; i = ui_app_next(app, i, 1), position++) {
+    rect = cover_place(position);
+    if (rect.x >= UI_W)
+      break;
+    // The last one is cut off by the edge of the screen
+    if (rect.x + rect.w > UI_W)
+      rect.w = UI_W - rect.x;
+    ui_app_add_area(app, rect, i, 0);
+  }
+}
+
+void ui_draw_moving(ui_app_t *app)
+{
   if (app->screen != SCR_HOME || app->app_count == 0)
     return;
-  // Also the ones which are done, their last step has to be drawn
-  while (next_cover(app, &index, &rect)) {
-    if (app->apps[index].cover_changed) {
-      ui_fill(rect, 0, BASE);
-      draw_cover(&app->apps[index], rect);
-    }
+  if (app->slid) {
+    ui_fill((ui_rect_t){0, 116, UI_W, 384}, 0, BASE);
+    draw_covers(app, false);
+  } else {
+    draw_covers(app, true);
   }
 }
 
@@ -221,23 +265,8 @@ static void draw_home(ui_app_t *app)
   }
 
   int selected = app->selected_app;
-  ui_rect_t rect = {0};
-  int index = -1;
-  while (next_cover(app, &index, &rect)) {
-    draw_cover(&app->apps[index], rect);
-    if (index < selected) {
-      ui_app_add_area(app, (ui_rect_t){0, rect.y, 46, rect.h}, -1, UI_LEFT);
-    } else if (index == selected) {
-      ui_outline((ui_rect_t){rect.x - 12, rect.y - 12, rect.w + 24, rect.h + 24}, 12, 6, WHITE);
-      ui_app_add_area(app, rect, index, UI_A);
-    } else {
-      // The last one is cut off by the edge of the screen
-      ui_rect_t area = rect;
-      if (area.x + area.w > UI_W)
-        area.w = UI_W - area.x;
-      ui_app_add_area(app, area, index, 0);
-    }
-  }
+  draw_covers(app, false);
+  add_cover_areas(app);
 
   const ui_app_entry_t *entry = &app->apps[selected];
   ui_text(LEFT, 566, 48 | UI_BOLD, WHITE, RIGHT - LEFT, entry->name);

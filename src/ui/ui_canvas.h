@@ -24,6 +24,8 @@ void ui_clear(ui_color_t color);
 void ui_fill(ui_rect_t rect, int radius, ui_color_t color);
 // Draws a border of the given width inside of the rect
 void ui_outline(ui_rect_t rect, int radius, int width, ui_color_t color);
+// Less smooth, for something which moves
+void ui_draw_image_fast(ui_rect_t dst, const ui_image_t *image, int opacity);
 void ui_draw_image(ui_rect_t dst, const ui_image_t *image, int opacity); // 0 to 255
 // The Moonlight logo with 0 to 8 bright slices, clockwise from the top
 void ui_disc(int cx, int cy, int radius, int lit, ui_color_t color);

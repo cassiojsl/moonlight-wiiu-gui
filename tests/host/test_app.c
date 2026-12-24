@@ -590,6 +590,43 @@ static void test_cover_fades_in(void) {
   CHECK(app.apps[1].cover_opacity < 255);
 }
 
+static void settle(void) {
+  for (int i = 0; i < 100 && ui_app_tick(&app, 60); i++)
+    ;
+}
+
+static void test_covers_slide(void) {
+  begin_home(0);
+  CHECK_INT(app.slide, 0);
+  press(UI_LEFT); // there is nothing
+  CHECK_INT(app.slide, 0);
+  press(UI_RIGHT);
+  CHECK_INT(app.slide, UI_SLIDE_ONE); // starts where it was
+  int before = app.slide;
+  CHECK(ui_app_tick(&app, 16));
+  CHECK(app.slide > 0 && app.slide < before);
+  settle();
+  CHECK_INT(app.slide, 0);
+  CHECK(!ui_app_tick(&app, 16));
+  press(UI_LEFT);
+  CHECK_INT(app.slide, -UI_SLIDE_ONE);
+  settle();
+  // Changing the direction halfway doesn't jump
+  press(UI_RIGHT);
+  ui_app_tick(&app, 30);
+  before = app.slide;
+  press(UI_LEFT);
+  CHECK_INT(app.slide, before - UI_SLIDE_ONE);
+  settle();
+  ui_app_add_area(&app, (ui_rect_t){0, 0, 10, 10}, 2, 0);
+  ui_app_input(&app, &(ui_input_t){.tapped = true, .x = 5, .y = 5});
+  CHECK_INT(app.selected_app, 2);
+  CHECK_INT(app.slide, 2 * UI_SLIDE_ONE);
+  press(UI_X);
+  press(UI_B);
+  CHECK_INT(app.slide, 0); // not when coming back
+}
+
 static void begin_limited(int limit, const char *last, int current_game) {
   begin(1);
   config.app_limit = limit;
@@ -892,6 +929,7 @@ int main(void) {
   RUN(test_many_apps);
   RUN(test_missing_cover_is_not_requested_again);
   RUN(test_cover_fades_in);
+  RUN(test_covers_slide);
   RUN(test_app_limit);
   RUN(test_app_limit_keeps_important_apps);
   RUN(test_app_limit_hides_the_selected_app);

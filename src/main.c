@@ -155,14 +155,14 @@ static void run(void) {
     wiiu_stream_set_gamepad_video(config.gamepad_video);
 
     OSTime now = OSGetTime();
-    bool fading = ui_app_tick(&app, (unsigned) OSTicksToMilliseconds(now - last_tick)) && app.screen == SCR_HOME;
+    bool moving = ui_app_tick(&app, (unsigned) OSTicksToMilliseconds(now - last_tick)) && app.screen == SCR_HOME;
     last_tick = now;
     bool changed = ui_app_take_dirty(&app);
     if (changed)
       ui_draw(&app);
-    else if (fading)
-      ui_draw_fading(&app);
-    changed |= fading;
+    else if (moving)
+      ui_draw_moving(&app);
+    changed |= moving;
     wiiu_present(ui_canvas_pixels(), changed);
   }
 }

@@ -84,7 +84,7 @@ static void fading(void) {
   }
   ui_draw(&app);
   for (int step = 0; ui_app_tick(&app, 60); step++) {
-    ui_draw_fading(&app);
+    ui_draw_moving(&app);
     memcpy(quick, ui_canvas_pixels(), sizeof(quick));
     ui_draw(&app);
     CHECK(memcmp(quick, ui_canvas_pixels(), sizeof(quick)) == 0);
@@ -92,6 +92,18 @@ static void fading(void) {
       shot("x30-cover-fading");
   }
   shot("x31-covers");
+  press(UI_RIGHT);
+  ui_draw(&app);
+  for (int step = 0; ui_app_tick(&app, 16); step++) {
+    ui_draw_moving(&app);
+    memcpy(quick, ui_canvas_pixels(), sizeof(quick));
+    ui_draw(&app);
+    CHECK(memcmp(quick, ui_canvas_pixels(), sizeof(quick)) == 0);
+    char name[32];
+    sprintf(name, "x32-slide-%02d", step);
+    if (step % 3 == 0 && step < 12)
+      shot(name);
+  }
 }
 
 static void statuses(void) {
