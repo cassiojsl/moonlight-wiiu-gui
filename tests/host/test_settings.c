@@ -100,7 +100,7 @@ static void test_every_option(void) {
   CHECK_STR(value(SEC_NETWORK, 2), "");
 
   CHECK_INT(ui_settings_count(SEC_SESSION), 4);
-  check_values(SEC_SESSION, 1, VALUES("All", "3", "4", "6", "8", "10", "15", "20"));
+  check_values(SEC_SESSION, 1, VALUES("All", "2", "3", "4", "6", "8", "10", "15", "20"));
   CHECK_INT(config.app_limit, 20);
   check_values(SEC_SESSION, 2, VALUES("Off", "On"));
   CHECK(config.autostream);
