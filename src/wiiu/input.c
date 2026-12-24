@@ -354,7 +354,7 @@ static uint32_t map_buttons(const button_map_t map[12], uint32_t buttons)
 }
 
 static bool menu_home_held;
-static home_button_t menu_home;
+static home_button_t menu_home, pause_home;
 
 void wiiu_input_menu(ui_input_t *input)
 {
@@ -424,16 +424,33 @@ void wiiu_input_menu(ui_input_t *input)
   }
 
   input->pressed = menu_repeat(&repeat, held, triggered, UI_UP | UI_DOWN | UI_LEFT | UI_RIGHT, millis());
+  if (home_pressed(&pause_home, menu_home_held))
+    input->pressed |= UI_HOME;
 }
 
 void wiiu_input_home_wait(void)
 {
   memset(&menu_home, 0, sizeof(menu_home));
+  memset(&pause_home, 0, sizeof(pause_home));
 }
 
 bool wiiu_input_home_let_go(void)
 {
   return home_let_go(&menu_home, menu_home_held, millis());
+}
+
+void wiiu_input_release(void)
+{
+  if (view_only)
+    return;
+  // Lifts the finger
+  VPADTouchData touch = {0};
+  if (!disable_gamepad)
+    handleTouch(touch);
+
+  int controllers = wiiu_input_num_controllers();
+  for (int i = 0; i < controllers; i++)
+    LiSendMultiControllerEvent(i, (1 << controllers) - 1, 0, 0, 0, 0, 0, 0, 0);
 }
 
 bool wiiu_input_stop_requested(void)

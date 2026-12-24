@@ -33,7 +33,8 @@ enum {
   UI_L = 256,
   UI_R = 512,
   UI_PLUS = 1024,
-  UI_MINUS = 2048
+  UI_MINUS = 2048,
+  UI_HOME = 4096 // only while a stream is paused
 };
 
 typedef struct {
@@ -97,6 +98,7 @@ typedef struct {
   void (*fetch_cover)(uint32_t request, int app_id);
   void (*reset_keys)(uint32_t request);
   void (*search)(uint32_t request);
+  void (*end_stream)(void); // answers with EV_STREAM_ENDED
   void (*exit)(void); // closes the program
   bool (*save)(const CONFIGURATION *config);
   uint32_t (*random)(void);
@@ -120,7 +122,9 @@ typedef enum {
   ACT_PAIR_AGAIN,
   ACT_REMOVE_HOST,
   ACT_RESET_KEYS,
-  ACT_SETTINGS
+  ACT_SETTINGS,
+  ACT_RESUME,
+  ACT_END_STREAM
 } ui_action_t;
 
 typedef struct {
@@ -216,6 +220,8 @@ void ui_app_fini(ui_app_t *app);
 void ui_app_input(ui_app_t *app, const ui_input_t *input);
 // Takes ownership of the apps and the cover of the event
 void ui_app_event(ui_app_t *app, ui_event_t *event);
+// Shows the menu over a running stream. The screen is SCR_STREAMING again once it goes on.
+void ui_app_pause(ui_app_t *app);
 // Saves settings which were changed without leaving the screen, for when the program is closed
 void ui_app_save_changes(ui_app_t *app);
 // Returns true if the screen has to be drawn again

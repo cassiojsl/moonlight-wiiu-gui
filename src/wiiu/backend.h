@@ -6,6 +6,8 @@
 bool wiiu_backend_init(const char *key_dir, const char *conf_path);
 // Returns false if the network thread is stuck. Nothing it uses may be freed then.
 bool wiiu_backend_fini(void);
+// Whether the user wants to close the program
+bool wiiu_backend_exit_requested(void);
 // Whether the connection is being closed, which is written to the log step by step
 bool wiiu_backend_closing(void);
 

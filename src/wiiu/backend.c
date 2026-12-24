@@ -40,7 +40,7 @@ typedef struct event_node {
 typedef enum { STREAM_NONE, STREAM_STARTING, STREAM_RUNNING } stream_state_t;
 
 // How long the connection may take to close when the program ends, in milliseconds
-#define EXIT_TIMEOUT 6000
+#define EXIT_TIMEOUT 4000
 
 static volatile bool closing;
 static OSThread thread;
@@ -66,6 +66,7 @@ static int early_error;
 static SERVER_DATA server;
 static char server_address[64];
 static bool connection_open;
+static bool exit_requested;
 static int failed_stage;
 static int stage_error;
 
@@ -637,6 +638,16 @@ static void backend_search(uint32_t request)
   push(JOB_SEARCH, request, 0, NULL, NULL, NULL);
 }
 
+static void backend_end_stream(void)
+{
+  wiiu_backend_stream_ended(0);
+}
+
+static void backend_exit(void)
+{
+  exit_requested = true;
+}
+
 static bool backend_save(const CONFIGURATION *config)
 {
   return conf_save(config_path, config);
@@ -657,7 +668,8 @@ static const ui_backend_t backend = {
   .fetch_cover = backend_fetch_cover,
   .reset_keys = backend_reset_keys,
   .search = backend_search,
-  .exit = wiiu_proc_stop_running,
+  .end_stream = backend_end_stream,
+  .exit = backend_exit,
   .save = backend_save,
   .random = backend_random,
 };
@@ -694,6 +706,11 @@ bool wiiu_backend_init(const char *key_dir, const char *conf_path)
   OSResumeThread(&thread);
   thread_started = true;
   return true;
+}
+
+bool wiiu_backend_exit_requested(void)
+{
+  return exit_requested;
 }
 
 bool wiiu_backend_closing(void)

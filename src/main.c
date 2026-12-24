@@ -29,6 +29,8 @@
 
 #include <coreinit/exit.h>
 #include <coreinit/memory.h>
+#include <coreinit/thread.h>
+#include <coreinit/time.h>
 #include <coreinit/userconfig.h>
 #include <gx2/event.h>
 #include <whb/gfx.h>
@@ -47,6 +49,7 @@ static CONFIGURATION config;
 static ui_app_t app;
 static bool streaming;
 static bool home_locked;
+static bool paused;
 
 static ui_lang_t system_language(void) {
   uint32_t language = 0;
@@ -68,6 +71,7 @@ static ui_lang_t system_language(void) {
 }
 
 static void begin_stream(void) {
+  paused = false;
   streaming = true;
   home_locked = false;
   wiiu_proc_set_home_enabled(0);
@@ -79,12 +83,30 @@ static void begin_stream(void) {
 static void end_stream(void) {
   streaming = false;
   wiiu_log("Leaving the stream");
-  stop_input_thread();
+  if (!paused)
+    stop_input_thread();
+  paused = false;
   // The frames are gone once the connection is closed
   GX2DrawDone();
   wiiu_backend_stop_stream(config.quitappafter);
   home_locked = true;
   wiiu_input_home_wait();
+}
+
+// The connection stays open, the video just isn't shown
+static void pause_stream(void) {
+  wiiu_log("Menu opened");
+  stop_input_thread();
+  wiiu_input_release();
+  wiiu_input_home_wait();
+  paused = true;
+  ui_app_pause(&app);
+}
+
+static void resume_stream(void) {
+  wiiu_log("Back to the stream");
+  paused = false;
+  start_input_thread();
 }
 
 static void handle_events(void) {
@@ -106,10 +128,11 @@ static void run(void) {
   while (wiiu_proc_running()) {
     handle_events();
 
-    if (streaming) {
+    if (streaming && !paused) {
       if (wiiu_input_stop_requested())
-        wiiu_backend_stream_ended(0);
-      wiiu_stream_draw();
+        pause_stream();
+      else
+        wiiu_stream_draw();
       continue;
     }
 
@@ -120,6 +143,12 @@ static void run(void) {
       wiiu_proc_set_home_enabled(1);
     }
     ui_app_input(&app, &input);
+    if (streaming && app.screen == SCR_STREAMING) {
+      resume_stream();
+      continue;
+    }
+    if (wiiu_backend_exit_requested())
+      break;
     // The stream could start with the next event
     wiiu_input_configure(&config);
     wiiu_stream_set_gamepad_video(config.gamepad_video);
@@ -129,6 +158,25 @@ static void run(void) {
       ui_draw(&app);
     wiiu_present(ui_canvas_pixels(), changed);
   }
+}
+
+static OSThread watchdog;
+static uint8_t watchdog_stack[16 * 1024] __attribute__((aligned(16)));
+static volatile bool cleaned_up;
+
+// The Wii U Menu can't appear before this program is gone, so don't let anything hold it up
+static int watchdog_thread(int argc, const char **argv) {
+  OSSleepTicks(OSSecondsToTicks(5));
+  if (!cleaned_up)
+    wiiu_log("Closing takes too long, stopping");
+  _Exit(0);
+  return 0;
+}
+
+static void start_watchdog(void) {
+  if (OSCreateThread(&watchdog, watchdog_thread, 0, NULL, watchdog_stack + sizeof(watchdog_stack),
+                     sizeof(watchdog_stack), 8, OS_THREAD_ATTRIB_AFFINITY_CPU2 | OS_THREAD_ATTRIB_DETACHED))
+    OSResumeThread(&watchdog);
 }
 
 int main(int argc, char* argv[]) {
@@ -158,6 +206,7 @@ int main(int argc, char* argv[]) {
   conf_defaults(&config);
   conf_load(MOONLIGHT_WIIU_PATH "/moonlight.conf", &config);
 
+  bool network_done = true;
   bool ready = wiiu_present_init();
   ready = ui_canvas_init(font, font_size) && ready;
   ready = wiiu_backend_init(MOONLIGHT_WIIU_PATH "/keys", MOONLIGHT_WIIU_PATH "/moonlight.conf") && ready;
@@ -165,6 +214,15 @@ int main(int argc, char* argv[]) {
     ui_app_init(&app, &config, wiiu_backend());
     wiiu_proc_set_leave_callback(save_changes);
     run();
+    if (wiiu_backend_exit_requested()) {
+      // Finish everything while the program still owns the screen, then ask for the Wii U Menu once
+      wiiu_log("Closing by the menu");
+      network_done = wiiu_backend_fini();
+      wiiu_log("Network finished: %d", network_done);
+      wiiu_proc_stop_running();
+      while (wiiu_proc_running())
+        wiiu_present(ui_canvas_pixels(), false);
+    }
   } else {
     fprintf(stderr, "Failed to initialize\n");
     wiiu_proc_stop_running();
@@ -173,22 +231,27 @@ int main(int argc, char* argv[]) {
   }
 
   wiiu_log("Closing");
-  if (streaming)
+  start_watchdog();
+  if (streaming && !paused)
     stop_input_thread();
-  if (!wiiu_backend_fini()) {
+  if (!network_done || !wiiu_backend_fini()) {
     // Waiting any longer would freeze the console, and nothing which the thread uses can be freed
     wiiu_log("The network thread doesn't end, closing anyway");
     wiiu_proc_shutdown();
     _Exit(0);
   }
+  wiiu_log("Freeing the interface");
   ui_app_fini(&app);
   ui_canvas_fini();
   wiiu_present_fini();
   wiiu_stream_fini();
   wiiu_net_shutdown();
+  wiiu_log("Closing the sound");
   SDL_QuitSubSystem(SDL_INIT_AUDIO);
+  wiiu_log("Closing the graphics");
   WHBGfxShutdown();
   wiiu_log("Closed");
+  cleaned_up = true;
   wiiu_proc_shutdown();
 
   return 0;

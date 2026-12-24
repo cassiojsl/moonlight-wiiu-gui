@@ -498,6 +498,13 @@ static void run_action(ui_app_t *app, ui_action_t action)
   case ACT_SETTINGS:
     set_screen(app, SCR_SETTINGS);
     break;
+  case ACT_RESUME:
+    set_screen(app, SCR_STREAMING);
+    break;
+  case ACT_END_STREAM:
+    app->backend->end_stream();
+    app->busy = true;
+    break;
   }
 }
 
@@ -740,7 +747,7 @@ static void dialog_input(ui_app_t *app, uint32_t pressed)
   dialog->selected = clamp(dialog->selected + step, 0, dialog->option_count - 1);
   if (pressed & UI_A)
     run_action(app, dialog->options[dialog->selected].action);
-  else if (pressed & UI_B)
+  else if ((pressed & UI_B) || ((pressed & UI_HOME) && dialog->back == ACT_RESUME))
     run_action(app, dialog->back);
 }
 
@@ -1106,4 +1113,13 @@ void ui_app_init(ui_app_t *app, CONFIGURATION *config, const ui_backend_t *backe
 void ui_app_fini(ui_app_t *app)
 {
   disconnect(app);
+}
+
+void ui_app_pause(ui_app_t *app)
+{
+  ui_dialog_t *dialog = open_dialog(app, ACT_RESUME);
+  snprintf(dialog->title, sizeof(dialog->title), "%s", ui_str(STR_PAUSED_TITLE));
+  snprintf(dialog->body, sizeof(dialog->body), "%s", ui_str(STR_PAUSED_BODY));
+  add_option(dialog, ACT_RESUME, STR_RESUME, "");
+  add_option(dialog, ACT_END_STREAM, STR_END_STREAM, "");
 }

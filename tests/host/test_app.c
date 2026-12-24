@@ -465,6 +465,49 @@ static void test_search_many(void) {
   CHECK_INT(app.found_count, HOST_MAX);
 }
 
+static void begin_paused(void) {
+  begin_home(0);
+  press(UI_A);
+  send((ui_event_t){.type = EV_STREAM_STARTED});
+  ui_app_take_dirty(&app);
+  ui_app_pause(&app);
+  CHECK_INT(app.screen, SCR_DIALOG);
+  CHECK(app.dirty);
+}
+
+static void test_pause(void) {
+  uint32_t resume[] = {UI_A, UI_B, UI_HOME};
+  for (int i = 0; i < 3; i++) {
+    begin_paused();
+    press(resume[i]);
+    CHECK_INT(app.screen, SCR_STREAMING);
+    CHECK_INT(fake.ends, 0);
+    CHECK_INT(fake.starts, 1);
+  }
+
+  begin_paused();
+  press(UI_DOWN);
+  press(UI_A);
+  CHECK_INT(fake.ends, 1);
+  press(UI_A); // only once
+  press(UI_HOME);
+  CHECK_INT(fake.ends, 1);
+  CHECK_INT(app.screen, SCR_DIALOG);
+  send((ui_event_t){.type = EV_STREAM_ENDED});
+  CHECK_INT(app.screen, SCR_CONNECTING);
+  send_connected(100);
+  CHECK_INT(app.screen, SCR_HOME);
+}
+
+static void test_connection_lost_while_paused(void) {
+  begin_paused();
+  send((ui_event_t){.type = EV_STREAM_ENDED, .value = -1});
+  CHECK_INT(app.screen, SCR_DIALOG);
+  CHECK(app.dialog.back != ACT_RESUME);
+  press(UI_HOME); // means nothing here
+  CHECK_INT(app.screen, SCR_DIALOG);
+}
+
 static void test_exit(void) {
   begin_home(0);
   press(UI_MINUS);
@@ -782,6 +825,8 @@ int main(void) {
   RUN(test_search_again);
   RUN(test_search_leave);
   RUN(test_search_many);
+  RUN(test_pause);
+  RUN(test_connection_lost_while_paused);
   RUN(test_exit);
   RUN(test_stale_event);
   RUN(test_empty_apps);

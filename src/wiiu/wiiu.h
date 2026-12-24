@@ -56,10 +56,12 @@ void wiiu_input_update(void); // this is only relevant while streaming
 uint32_t wiiu_input_num_controllers(void);
 // Buttons and touches for the interface
 void wiiu_input_menu(ui_input_t *input);
-// The HOME menu may only be enabled again once the press which ended the stream is over
+// The press of HOME which left the stream must not count again in the menu or open the HOME menu
 void wiiu_input_home_wait(void);
 bool wiiu_input_home_let_go(void);
-// Whether HOME was pressed to end the stream
+// Releases everything on the PC, for when the input thread is stopped but the stream goes on
+void wiiu_input_release(void);
+// Whether HOME was pressed to open the menu
 bool wiiu_input_stop_requested(void);
 void start_input_thread(void);
 void stop_input_thread(void);

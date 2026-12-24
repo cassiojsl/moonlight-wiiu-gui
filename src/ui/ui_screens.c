@@ -562,7 +562,8 @@ static void draw_dialog(ui_app_t *app)
   ui_text_wrap((ui_rect_t){LEFT, y, 860, 0}, 26, DIM, dialog->body);
   y += body_h + gap;
   if (app->busy) {
-    ui_text_wrap((ui_rect_t){LEFT, y, 860, 0}, 26, WHITE, ui_str(STR_REPAIR_BUSY));
+    ui_text_wrap((ui_rect_t){LEFT, y, 860, 0}, 26, WHITE,
+                 ui_str(dialog->back == ACT_RESUME ? STR_ENDING : STR_REPAIR_BUSY));
     return;
   }
   for (int i = 0; i < dialog->option_count; i++) {

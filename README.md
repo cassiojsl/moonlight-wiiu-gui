@@ -12,7 +12,7 @@ Moonlight Wii U is a port of [Moonlight Embedded](https://github.com/moonlight-s
 * Start Moonlight on the Wii U. It searches your network, choose your PC once it shows up. If it isn't found, enter its IP address.
 * Enter the PIN shown on the Wii U on your PC. In Sunshine, open the configuration page and go to the PIN tab.
 * Choose an application and press A.
-* Press HOME to stop streaming.
+* Press HOME to open the menu, where you can go back to the stream or end it.
 * Play games!
 
 ## Using the interface

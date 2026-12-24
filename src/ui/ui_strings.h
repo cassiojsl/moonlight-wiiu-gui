@@ -62,7 +62,13 @@ typedef enum { LANG_EN, LANG_PT, LANG_COUNT } ui_lang_t;
   X(STR_OPENING, "Opening %s", "Abrindo %s") \
   X(STR_CLOSING, "Closing %s", "Fechando %s") \
   X(STR_STARTING_VIDEO, "Starting the video from %s", "Iniciando o vídeo de %s") \
-  X(STR_HOME_HINT, "To stop streaming later, press HOME.", "Para encerrar a transmissão depois, aperte HOME.") \
+  X(STR_PAUSED_TITLE, "The stream is still running", "A transmissão continua aberta") \
+  X(STR_PAUSED_BODY, "The game on the PC isn't paused. Press HOME or B to go back to it.", \
+    "O jogo no PC não é pausado. Aperte HOME ou B para voltar a ele.") \
+  X(STR_RESUME, "Back to the stream", "Voltar para a transmissão") \
+  X(STR_END_STREAM, "End the stream", "Encerrar a transmissão") \
+  X(STR_ENDING, "Ending the stream…", "Encerrando a transmissão…") \
+  X(STR_HOME_HINT, "Press HOME during the stream to open the menu.", "Durante a transmissão, aperte HOME para abrir o menu.") \
   X(STR_NO_APPS, "This PC has no applications", "Este PC não tem aplicativos") \
   X(STR_NO_APPS_BODY, "Add one in Sunshine, on the Applications tab, and connect again.", \
     "Adicione um no Sunshine, na aba Applications, e conecte de novo.") \

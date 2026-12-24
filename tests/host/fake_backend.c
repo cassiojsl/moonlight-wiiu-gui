@@ -53,6 +53,10 @@ static void search(uint32_t request) {
   fake.request = request;
 }
 
+static void end_stream(void) {
+  fake.ends++;
+}
+
 static void exit_program(void) {
   fake.exits++;
 }
@@ -69,7 +73,7 @@ static uint32_t get_random(void) {
 }
 
 const ui_backend_t fake_backend = {
-  probe, connect, pair, cancel, start, quit_app, fetch_cover, reset_keys, search, exit_program, save, get_random,
+  probe, connect, pair, cancel, start, quit_app, fetch_cover, reset_keys, search, end_stream, exit_program, save, get_random,
 };
 
 void fake_reset(void) {

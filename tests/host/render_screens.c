@@ -235,6 +235,14 @@ static void other_screens(const char *suffix) {
   press(UI_Y);
   send((ui_event_t){.type = EV_SEARCH_DONE, .value = 1});
   SHOT("x27-no-network");
+  begin();
+  press(UI_A);
+  send((ui_event_t){.type = EV_STREAM_STARTED});
+  ui_app_pause(&app);
+  SHOT("x28-paused");
+  press(UI_DOWN);
+  press(UI_A);
+  SHOT("x29-ending");
   settings(SEC_VIDEO, 2, "x0-unused");
   SHOT("x17-video");
   settings(SEC_CONTROLS, 2, "x0-unused");
