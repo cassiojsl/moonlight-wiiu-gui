@@ -18,10 +18,12 @@
  */
 
 #include "wiiu.h"
+#include "log.h"
 
 #include <SDL2/SDL.h>
 #include <SDL2/SDL_audio.h>
 #include <coreinit/thread.h>
+#include <sndcore2/device.h>
 
 #include <stdio.h>
 #include <opus/opus_multistream.h>
@@ -31,6 +33,27 @@ static short* pcmBuffer;
 static int samplesPerFrame;
 static SDL_AudioDeviceID dev;
 static int channelCount;
+static audio_outputs audioOutput = AUDIO_OUTPUT_BOTH;
+
+#define FULL_VOLUME 0x8000
+
+void wiiu_audio_set_output(audio_outputs output)
+{
+  audioOutput = output;
+}
+
+// SDL sends the sound to both devices, this decides which of them play it
+static void apply_output(void)
+{
+  // The sound library belongs to this core, see sdl_renderer_cleanup
+  OSThread *thread = OSGetCurrentThread();
+  uint32_t affinity = OSGetThreadAffinity(thread);
+  OSSetThreadAffinity(thread, OS_THREAD_ATTRIB_AFFINITY_CPU1);
+  AXResult tv = AXSetDeviceVolume(AX_DEVICE_TYPE_TV, 0, audioOutput == AUDIO_OUTPUT_GAMEPAD ? 0 : FULL_VOLUME);
+  AXResult gamepad = AXSetDeviceVolume(AX_DEVICE_TYPE_DRC, 0, audioOutput == AUDIO_OUTPUT_TV ? 0 : FULL_VOLUME);
+  OSSetThreadAffinity(thread, affinity);
+  wiiu_log("Sound output %d, TV: %d, GamePad: %d", audioOutput, (int) tv, (int) gamepad);
+}
 
 static int sdl_renderer_init(int audioConfiguration, POPUS_MULTISTREAM_CONFIGURATION opusConfig, void* context, int arFlags) {
   int rc;
@@ -54,6 +77,7 @@ static int sdl_renderer_init(int audioConfiguration, POPUS_MULTISTREAM_CONFIGURA
     printf("Failed to open audio: %s\n", SDL_GetError());
     return -1;
   } else {
+    apply_output();
     SDL_PauseAudioDevice(dev, 0);  // start audio playing.
   }
 

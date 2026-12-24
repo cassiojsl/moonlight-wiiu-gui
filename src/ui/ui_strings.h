@@ -62,7 +62,7 @@ typedef enum { LANG_EN, LANG_PT, LANG_COUNT } ui_lang_t;
   X(STR_OPENING, "Opening %s", "Abrindo %s") \
   X(STR_CLOSING, "Closing %s", "Fechando %s") \
   X(STR_STARTING_VIDEO, "Starting the video from %s", "Iniciando o vídeo de %s") \
-  X(STR_HOME_HINT, "To stop streaming later, hold HOME for 3 seconds.", "Para encerrar a transmissão depois, segure HOME por 3 segundos.") \
+  X(STR_HOME_HINT, "To stop streaming later, press HOME.", "Para encerrar a transmissão depois, aperte HOME.") \
   X(STR_NO_APPS, "This PC has no applications", "Este PC não tem aplicativos") \
   X(STR_NO_APPS_BODY, "Add one in Sunshine, on the Applications tab, and connect again.", \
     "Adicione um no Sunshine, na aba Applications, e conecte de novo.") \
@@ -140,6 +140,11 @@ typedef enum { LANG_EN, LANG_PT, LANG_COUNT } ui_lang_t;
   X(STR_GAMEPAD_VIDEO, "Video on the GamePad", "Vídeo no GamePad") \
   X(STR_GAMEPAD_VIDEO_HELP, "Turn off to play only on the TV", "Desligue para jogar só pela TV") \
   X(STR_VIDEO_TIP, "Recommended starting point: 720p, 30 fps and 5 Mbps.", "Ponto de partida recomendado: 720p, 30 fps e 5 Mbps.") \
+  X(STR_AUDIO_OUTPUT, "Sound output", "Saída de som") \
+  X(STR_AUDIO_OUTPUT_HELP, "Where the sound of the game plays", "Onde o som do jogo toca") \
+  X(STR_OUTPUT_BOTH, "TV and GamePad", "TV e GamePad") \
+  X(STR_OUTPUT_TV, "TV only", "Só na TV") \
+  X(STR_OUTPUT_GAMEPAD, "GamePad only", "Só no GamePad") \
   X(STR_SURROUND, "Sound channels", "Canais de som") \
   X(STR_SURROUND_HELP, "5.1 and 7.1 need a compatible receiver", "5.1 e 7.1 precisam de um aparelho compatível") \
   X(STR_STEREO, "Stereo", "Estéreo") \

@@ -22,8 +22,10 @@
 #include <stdio.h>
 #include <stdarg.h>
 #include <signal.h>
+#include <string.h>
 
 #include "wiiu/backend.h"
+#include "wiiu/log.h"
 
 ConnListenerRumble rumble_handler = NULL;
 ConnListenerRumbleTriggers rumble_triggers_handler = NULL;
@@ -46,10 +48,15 @@ static void stage_failed(int stage, int errorCode) {
 }
 
 static void connection_log_message(const char* format, ...) {
+  char text[256];
   va_list arglist;
   va_start(arglist, format);
-  vprintf(format, arglist);
+  vsnprintf(text, sizeof(text), format, arglist);
   va_end(arglist);
+  printf("%s", text);
+  // Shows which step hangs if the console freezes. Writing it while streaming would be too slow.
+  if (wiiu_backend_closing())
+    wiiu_log("%.*s", (int) strcspn(text, "\n"), text);
 }
 
 static void rumble(unsigned short controllerNumber, unsigned short lowFreqMotor, unsigned short highFreqMotor) {

@@ -38,6 +38,12 @@ typedef struct {
   char name[64];
 } HOST_ENTRY;
 
+typedef enum {
+  AUDIO_OUTPUT_BOTH,
+  AUDIO_OUTPUT_TV,
+  AUDIO_OUTPUT_GAMEPAD,
+} audio_outputs;
+
 typedef struct _CONFIGURATION {
   // bitrate stays -1 while automatic, see conf_effective_bitrate()
   STREAM_CONFIGURATION stream;
@@ -49,6 +55,7 @@ typedef struct _CONFIGURATION {
   char default_app[128]; // empty: preselect the last used app
   int debug_level;
   bool localaudio;
+  audio_outputs audio_output;
   bool quitappafter;
   bool viewonly;
   bool autostream;

@@ -70,10 +70,12 @@ static void test_every_option(void) {
   check_values(SEC_VIDEO, 4, VALUES("Off", "On"));
   CHECK(config.gamepad_video);
 
-  CHECK_INT(ui_settings_count(SEC_AUDIO), 2);
-  check_values(SEC_AUDIO, 0, VALUES("Stereo", "5.1", "7.1"));
+  CHECK_INT(ui_settings_count(SEC_AUDIO), 3);
+  check_values(SEC_AUDIO, 0, VALUES("TV and GamePad", "TV only", "GamePad only"));
+  CHECK_INT(config.audio_output, AUDIO_OUTPUT_GAMEPAD);
+  check_values(SEC_AUDIO, 1, VALUES("Stereo", "5.1", "7.1"));
   CHECK_INT(config.stream.audioConfiguration, AUDIO_CONFIGURATION_71_SURROUND);
-  check_values(SEC_AUDIO, 1, VALUES("Off", "On"));
+  check_values(SEC_AUDIO, 2, VALUES("Off", "On"));
   CHECK(config.localaudio);
 
   CHECK_INT(ui_settings_count(SEC_CONTROLS), 5);

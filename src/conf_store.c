@@ -17,6 +17,7 @@ typedef enum {
   KEY_GAMEPAD_VIDEO,
   KEY_SURROUND,
   KEY_LOCALAUDIO,
+  KEY_AUDIO_OUTPUT,
   KEY_DISABLE_GAMEPAD,
   KEY_SWAP_BUTTONS,
   KEY_MOUSE_MODE,
@@ -41,6 +42,7 @@ static const char *const key_names[KEY_COUNT] = {
   [KEY_GAMEPAD_VIDEO] = "gamepad_video",
   [KEY_SURROUND] = "surround",
   [KEY_LOCALAUDIO] = "localaudio",
+  [KEY_AUDIO_OUTPUT] = "audio_output",
   [KEY_DISABLE_GAMEPAD] = "disable_gamepad",
   [KEY_SWAP_BUTTONS] = "swap_buttons",
   [KEY_MOUSE_MODE] = "mouse_mode",
@@ -182,6 +184,11 @@ static void set_value(PCONFIGURATION config, conf_key_t key, const char *value) 
   case KEY_GAMEPAD_VIDEO:
     config->gamepad_video = strcasecmp(value, "false") != 0;
     break;
+  case KEY_AUDIO_OUTPUT:
+    config->audio_output = strcasecmp(value, "tv") == 0        ? AUDIO_OUTPUT_TV
+                           : strcasecmp(value, "gamepad") == 0 ? AUDIO_OUTPUT_GAMEPAD
+                                                               : AUDIO_OUTPUT_BOTH;
+    break;
   case KEY_SURROUND:
     if (strcmp(value, "5.1") == 0)
       config->stream.audioConfiguration = AUDIO_CONFIGURATION_51_SURROUND;
@@ -278,6 +285,11 @@ static void format_value(const CONFIGURATION *config, conf_key_t key, char out[V
     break;
   case KEY_GAMEPAD_VIDEO:
     text = config->gamepad_video ? "true" : "false";
+    break;
+  case KEY_AUDIO_OUTPUT:
+    text = config->audio_output == AUDIO_OUTPUT_TV        ? "tv"
+           : config->audio_output == AUDIO_OUTPUT_GAMEPAD ? "gamepad"
+                                                          : "both";
     break;
   case KEY_SURROUND:
     if (config->stream.audioConfiguration == AUDIO_CONFIGURATION_51_SURROUND)

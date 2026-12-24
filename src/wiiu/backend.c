@@ -39,6 +39,10 @@ typedef struct event_node {
 
 typedef enum { STREAM_NONE, STREAM_STARTING, STREAM_RUNNING } stream_state_t;
 
+// How long the connection may take to close when the program ends, in milliseconds
+#define EXIT_TIMEOUT 6000
+
+static volatile bool closing;
 static OSThread thread;
 static void *stack;
 static bool thread_started;
@@ -358,8 +362,12 @@ static void run_start(job_t *job)
     wiiu_stream_reset();
     failed_stage = STAGE_NONE;
     stage_error = 0;
+    wiiu_audio_set_output(job->config.audio_output);
+    // The sound and the video are opened and closed on the core which the main program uses
+    OSSetThreadAffinity(&thread, OS_THREAD_ATTRIB_AFFINITY_CPU1);
     result = LiStartConnection(&server.serverInfo, stream, &connection_callbacks, &decoder_callbacks_wiiu,
                                &audio_callbacks_wiiu, NULL, 0, NULL, 0);
+    OSSetThreadAffinity(&thread, OS_THREAD_ATTRIB_AFFINITY_ANY);
     if (result == 0) {
       ui_event_t event = {.type = EV_STREAM_STARTED, .request = job->request};
       connection_open = true;
@@ -387,7 +395,11 @@ static void run_stop(const job_t *job)
   if (!connection_open)
     return;
   wiiu_log("Closing the connection");
+  OSSetThreadAffinity(&thread, OS_THREAD_ATTRIB_AFFINITY_CPU1);
+  closing = true;
   LiStopConnection();
+  closing = false;
+  OSSetThreadAffinity(&thread, OS_THREAD_ATTRIB_AFFINITY_ANY);
   wiiu_log("Connection closed");
   connection_open = false;
   wiiu_stream_reset();
@@ -684,10 +696,15 @@ bool wiiu_backend_init(const char *key_dir, const char *conf_path)
   return true;
 }
 
-void wiiu_backend_fini(void)
+bool wiiu_backend_closing(void)
+{
+  return closing;
+}
+
+bool wiiu_backend_fini(void)
 {
   if (!thread_started)
-    return;
+    return true;
 
   OSLockMutex(&mutex);
   cancel_locked();
@@ -707,6 +724,13 @@ void wiiu_backend_fini(void)
 
   if (starting)
     LiInterruptConnection();
+  int waited = 0;
+  while (!OSIsThreadTerminated(&thread)) {
+    if (waited >= EXIT_TIMEOUT)
+      return false;
+    OSSleepTicks(OSMillisecondsToTicks(20));
+    waited += 20;
+  }
   OSJoinThread(&thread, NULL);
   free(stack);
   thread_started = false;
@@ -719,4 +743,5 @@ void wiiu_backend_fini(void)
     ui_image_free(&event.cover);
   }
   curl_global_cleanup();
+  return true;
 }

@@ -20,3 +20,23 @@ int scale_movement(int delta, int percent, int *rest)
   *rest = total % 100;
   return total / 100;
 }
+
+bool home_pressed(home_button_t *state, bool held)
+{
+  if (!held)
+    state->released = true;
+  return held && state->released;
+}
+
+bool home_let_go(home_button_t *state, bool held, uint64_t now)
+{
+  if (held) {
+    state->released = false;
+    return false;
+  }
+  if (!state->released) {
+    state->released = true;
+    state->released_since = now;
+  }
+  return now - state->released_since >= HOME_DELAY;
+}

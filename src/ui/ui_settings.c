@@ -10,6 +10,7 @@ typedef enum {
   OPT_BITRATE,
   OPT_COLOR_RANGE,
   OPT_GAMEPAD_VIDEO,
+  OPT_AUDIO_OUTPUT,
   OPT_SURROUND,
   OPT_LOCALAUDIO,
   OPT_GAMEPAD_CONTROL,
@@ -33,7 +34,7 @@ static const struct {
   option_t rows[MAX_ROWS];
 } sections[SEC_COUNT] = {
   [SEC_VIDEO] = {STR_VIDEO, 5, {OPT_RESOLUTION, OPT_FPS, OPT_BITRATE, OPT_COLOR_RANGE, OPT_GAMEPAD_VIDEO}},
-  [SEC_AUDIO] = {STR_AUDIO, 2, {OPT_SURROUND, OPT_LOCALAUDIO}},
+  [SEC_AUDIO] = {STR_AUDIO, 3, {OPT_AUDIO_OUTPUT, OPT_SURROUND, OPT_LOCALAUDIO}},
   [SEC_CONTROLS] = {STR_CONTROLS, 5, {OPT_GAMEPAD_CONTROL, OPT_LAYOUT, OPT_TOUCH, OPT_SENSITIVITY, OPT_VIEWONLY}},
   [SEC_NETWORK] = {STR_NETWORK, 3, {OPT_REMOTE, OPT_PACKET, OPT_RESET_KEYS}},
   [SEC_SESSION] = {STR_SESSION, 3, {OPT_DEFAULT_APP, OPT_AUTOSTREAM, OPT_QUIT_AFTER}},
@@ -53,6 +54,8 @@ static const choices_t options[] = {
                    {-1, 1000, 1500, 2000, 3000, 4000, 5000, 6000, 8000, 10000, 13000, 15000, 20000}},
   [OPT_COLOR_RANGE] = {STR_COLOR_RANGE, STR_COLOR_RANGE_HELP, 2, {COLOR_RANGE_FULL, COLOR_RANGE_LIMITED}},
   [OPT_GAMEPAD_VIDEO] = {STR_GAMEPAD_VIDEO, STR_GAMEPAD_VIDEO_HELP, 2, {0, 1}},
+  [OPT_AUDIO_OUTPUT] = {STR_AUDIO_OUTPUT, STR_AUDIO_OUTPUT_HELP, 3,
+                        {AUDIO_OUTPUT_BOTH, AUDIO_OUTPUT_TV, AUDIO_OUTPUT_GAMEPAD}},
   [OPT_SURROUND] = {STR_SURROUND, STR_SURROUND_HELP, 3,
                     {AUDIO_CONFIGURATION_STEREO, AUDIO_CONFIGURATION_51_SURROUND, AUDIO_CONFIGURATION_71_SURROUND}},
   [OPT_LOCALAUDIO] = {STR_LOCALAUDIO, STR_LOCALAUDIO_HELP, 2, {0, 1}},
@@ -79,6 +82,7 @@ static int get(const CONFIGURATION *config, option_t option)
   case OPT_BITRATE: return config->stream.bitrate;
   case OPT_COLOR_RANGE: return config->stream.colorRange;
   case OPT_GAMEPAD_VIDEO: return config->gamepad_video;
+  case OPT_AUDIO_OUTPUT: return config->audio_output;
   case OPT_SURROUND: return config->stream.audioConfiguration;
   case OPT_LOCALAUDIO: return config->localaudio;
   case OPT_GAMEPAD_CONTROL: return !config->disable_gamepad;
@@ -108,6 +112,7 @@ static void set(CONFIGURATION *config, option_t option, int value)
   case OPT_BITRATE: config->stream.bitrate = value; break;
   case OPT_COLOR_RANGE: config->stream.colorRange = value; break;
   case OPT_GAMEPAD_VIDEO: config->gamepad_video = value; break;
+  case OPT_AUDIO_OUTPUT: config->audio_output = value; break;
   case OPT_SURROUND: config->stream.audioConfiguration = value; break;
   case OPT_LOCALAUDIO: config->localaudio = value; break;
   case OPT_GAMEPAD_CONTROL: config->disable_gamepad = !value; break;
@@ -167,6 +172,10 @@ void ui_settings_value(const ui_app_t *app, ui_section_t section, int row, char 
     break;
   case OPT_COLOR_RANGE:
     snprintf(out, size, "%s", ui_str(value == COLOR_RANGE_FULL ? STR_FULL : STR_LIMITED));
+    break;
+  case OPT_AUDIO_OUTPUT:
+    snprintf(out, size, "%s", ui_str(value == AUDIO_OUTPUT_TV ? STR_OUTPUT_TV :
+                                     value == AUDIO_OUTPUT_GAMEPAD ? STR_OUTPUT_GAMEPAD : STR_OUTPUT_BOTH));
     break;
   case OPT_SURROUND:
     snprintf(out, size, "%s", value == AUDIO_CONFIGURATION_51_SURROUND ? "5.1" :

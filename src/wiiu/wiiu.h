@@ -40,6 +40,7 @@ void* get_frame(void);
 void add_frame(yuv_texture_t* msg);
 
 extern AUDIO_RENDERER_CALLBACKS audio_callbacks_wiiu;
+void wiiu_audio_set_output(audio_outputs output);
 extern DECODER_RENDERER_CALLBACKS decoder_callbacks_wiiu;
 
 // present
@@ -55,7 +56,10 @@ void wiiu_input_update(void); // this is only relevant while streaming
 uint32_t wiiu_input_num_controllers(void);
 // Buttons and touches for the interface
 void wiiu_input_menu(ui_input_t *input);
-// Whether HOME was held long enough to end the stream
+// The HOME menu may only be enabled again once the press which ended the stream is over
+void wiiu_input_home_wait(void);
+bool wiiu_input_home_let_go(void);
+// Whether HOME was pressed to end the stream
 bool wiiu_input_stop_requested(void);
 void start_input_thread(void);
 void stop_input_thread(void);

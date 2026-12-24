@@ -27,6 +27,7 @@
 
 #include <SDL2/SDL.h>
 
+#include <coreinit/exit.h>
 #include <coreinit/memory.h>
 #include <coreinit/userconfig.h>
 #include <gx2/event.h>
@@ -45,6 +46,7 @@ void Debug_Init();
 static CONFIGURATION config;
 static ui_app_t app;
 static bool streaming;
+static bool home_locked;
 
 static ui_lang_t system_language(void) {
   uint32_t language = 0;
@@ -67,6 +69,7 @@ static ui_lang_t system_language(void) {
 
 static void begin_stream(void) {
   streaming = true;
+  home_locked = false;
   wiiu_proc_set_home_enabled(0);
   wiiu_stream_begin();
   start_input_thread();
@@ -80,7 +83,8 @@ static void end_stream(void) {
   // The frames are gone once the connection is closed
   GX2DrawDone();
   wiiu_backend_stop_stream(config.quitappafter);
-  wiiu_proc_set_home_enabled(1);
+  home_locked = true;
+  wiiu_input_home_wait();
 }
 
 static void handle_events(void) {
@@ -111,6 +115,10 @@ static void run(void) {
 
     ui_input_t input = {0};
     wiiu_input_menu(&input);
+    if (home_locked && wiiu_input_home_let_go()) {
+      home_locked = false;
+      wiiu_proc_set_home_enabled(1);
+    }
     ui_app_input(&app, &input);
     // The stream could start with the next event
     wiiu_input_configure(&config);
@@ -167,7 +175,12 @@ int main(int argc, char* argv[]) {
   wiiu_log("Closing");
   if (streaming)
     stop_input_thread();
-  wiiu_backend_fini();
+  if (!wiiu_backend_fini()) {
+    // Waiting any longer would freeze the console, and nothing which the thread uses can be freed
+    wiiu_log("The network thread doesn't end, closing anyway");
+    wiiu_proc_shutdown();
+    _Exit(0);
+  }
   ui_app_fini(&app);
   ui_canvas_fini();
   wiiu_present_fini();

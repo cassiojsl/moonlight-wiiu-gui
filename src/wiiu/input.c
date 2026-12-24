@@ -3,6 +3,7 @@
 #include "input_logic.h"
 
 #include <malloc.h>
+#include <string.h>
 
 #include <vpad/input.h>
 #include <padscore/kpad.h>
@@ -24,6 +25,7 @@ static int move_rest_y = 0;
 
 // The input is read inside of an alarm, where nothing is allowed to wait
 static volatile bool stop_requested = false;
+static home_button_t home;
 
 static char lastTouched = 0;
 static char touched = 0;
@@ -136,9 +138,7 @@ void wiiu_input_init(void)
 }
 
 void wiiu_input_update(void) {
-  static uint64_t home_pressed[4] = {0};
-  static uint64_t gamepad_home_pressed = 0;
-
+  bool home_held = false;
   short controllerNumber = 0;
   short gamepad_mask = 0;
 
@@ -150,12 +150,7 @@ void wiiu_input_update(void) {
   VPADRead(VPAD_CHAN_0, &vpad, 1, &err);
   if (err == VPAD_READ_SUCCESS) {
     // This has to work even if the GamePad isn't used as a controller
-    if (vpad.trigger & VPAD_BUTTON_HOME) gamepad_home_pressed = millis();
-
-    if (vpad.hold & VPAD_BUTTON_HOME && millis() - gamepad_home_pressed > 3000) {
-      stop_requested = true;
-      return;
-    }
+    home_held = vpad.hold & VPAD_BUTTON_HOME;
   }
   if (err == VPAD_READ_SUCCESS && !disable_gamepad && !view_only) {
     uint32_t btns = vpad.hold;
@@ -183,7 +178,6 @@ void wiiu_input_update(void) {
     CHECKBTN(VPAD_BUTTON_STICK_R, RS_CLK_FLAG);
     CHECKBTN(VPAD_BUTTON_PLUS,    PLAY_FLAG);
     CHECKBTN(VPAD_BUTTON_MINUS,   BACK_FLAG);
-    CHECKBTN(VPAD_BUTTON_HOME,    SPECIAL_FLAG);
 #undef CHECKBTN
 
     LiSendMultiControllerEvent(controllerNumber++, gamepad_mask, buttonFlags,
@@ -228,17 +222,11 @@ void wiiu_input_update(void) {
         CHECKBTN(WPAD_PRO_BUTTON_STICK_R, RS_CLK_FLAG);
         CHECKBTN(WPAD_PRO_BUTTON_PLUS,    PLAY_FLAG);
         CHECKBTN(WPAD_PRO_BUTTON_MINUS,   BACK_FLAG);
-        CHECKBTN(WPAD_PRO_BUTTON_HOME,    SPECIAL_FLAG);
 #undef CHECKBTN
 
-        // If the button was just pressed, reset to current time
-        if (kpad_data.pro.trigger & WPAD_PRO_BUTTON_HOME)
-          home_pressed[controllerNumber] = millis();
-
-        if (btns & WPAD_PRO_BUTTON_HOME && millis() - home_pressed[controllerNumber] > 3000) {
-          stop_requested = true;
-          return;
-        }
+        // HOME ends the stream, so it isn't sent to the PC
+        if (btns & WPAD_PRO_BUTTON_HOME)
+          home_held = true;
 
         if (view_only) {
           controllerNumber++;
@@ -278,17 +266,11 @@ void wiiu_input_update(void) {
         // CHECKBTN(WPAD_CLASSIC_BUTTON_STICK_R, RS_CLK_FLAG);
         CHECKBTN(WPAD_CLASSIC_BUTTON_PLUS,    PLAY_FLAG);
         CHECKBTN(WPAD_CLASSIC_BUTTON_MINUS,   BACK_FLAG);
-        CHECKBTN(WPAD_CLASSIC_BUTTON_HOME,    SPECIAL_FLAG);
 #undef CHECKBTN
 
-        // If the button was just pressed, reset to current time
-        if (kpad_data.classic.trigger & WPAD_CLASSIC_BUTTON_HOME)
-          home_pressed[controllerNumber] = millis();
-
-        if (btns & WPAD_CLASSIC_BUTTON_HOME && millis() - home_pressed[controllerNumber] > 3000) {
-          stop_requested = true;
-          return;
-        }
+        // HOME ends the stream, so it isn't sent to the PC
+        if (btns & WPAD_CLASSIC_BUTTON_HOME)
+          home_held = true;
 
         if (view_only) {
           controllerNumber++;
@@ -303,6 +285,9 @@ void wiiu_input_update(void) {
       }
     }
   }
+
+  if (home_pressed(&home, home_held))
+    stop_requested = true;
 }
 
 uint32_t wiiu_input_num_controllers(void)
@@ -368,10 +353,14 @@ static uint32_t map_buttons(const button_map_t map[12], uint32_t buttons)
   return actions;
 }
 
+static bool menu_home_held;
+static home_button_t menu_home;
+
 void wiiu_input_menu(ui_input_t *input)
 {
   static menu_repeat_t repeat;
   static uint32_t vpad_held, kpad_held[4];
+  static bool vpad_home, kpad_home[4];
   static int touch_count;
 
   uint32_t triggered = 0;
@@ -395,13 +384,16 @@ void wiiu_input_menu(ui_input_t *input)
         input->y = touch.y;
       }
     }
+    vpad_home = vpad[0].hold & VPAD_BUTTON_HOME;
     vpad_held = map_buttons(vpad_map, vpad[0].hold) | stick_direction(vpad[0].leftStick.x, vpad[0].leftStick.y);
   } else if (err != VPAD_READ_NO_SAMPLES) {
     vpad_held = 0;
+    vpad_home = false;
     touch_count = 0;
   }
 
   uint32_t held = vpad_held;
+  menu_home_held = vpad_home;
   for (int chan = 0; chan < 4; chan++) {
     KPADStatus kpad[MENU_SAMPLES];
     int32_t kpad_err = -1;
@@ -409,24 +401,39 @@ void wiiu_input_menu(ui_input_t *input)
     if (kpad_err == KPAD_ERROR_OK && count > 0) {
       const KPADStatus *newest = &kpad[0];
       kpad_held[chan] = 0;
+      kpad_home[chan] = false;
       if (newest->extensionType == WPAD_EXT_PRO_CONTROLLER) {
         for (int i = 0; i < count; i++)
           triggered |= map_buttons(pro_map, kpad[i].pro.trigger);
+        kpad_home[chan] = newest->pro.hold & WPAD_PRO_BUTTON_HOME;
         kpad_held[chan] = map_buttons(pro_map, newest->pro.hold) |
                           stick_direction(newest->pro.leftStick.x, newest->pro.leftStick.y);
       } else if (newest->extensionType == WPAD_EXT_CLASSIC || newest->extensionType == WPAD_EXT_MPLUS_CLASSIC) {
         for (int i = 0; i < count; i++)
           triggered |= map_buttons(classic_map, kpad[i].classic.trigger);
+        kpad_home[chan] = newest->classic.hold & WPAD_CLASSIC_BUTTON_HOME;
         kpad_held[chan] = map_buttons(classic_map, newest->classic.hold) |
                           stick_direction(newest->classic.leftStick.x, newest->classic.leftStick.y);
       }
     } else if (kpad_err != KPAD_ERROR_NO_SAMPLES) {
       kpad_held[chan] = 0;
+      kpad_home[chan] = false;
     }
     held |= kpad_held[chan];
+    menu_home_held |= kpad_home[chan];
   }
 
   input->pressed = menu_repeat(&repeat, held, triggered, UI_UP | UI_DOWN | UI_LEFT | UI_RIGHT, millis());
+}
+
+void wiiu_input_home_wait(void)
+{
+  memset(&menu_home, 0, sizeof(menu_home));
+}
+
+bool wiiu_input_home_let_go(void)
+{
+  return home_let_go(&menu_home, menu_home_held, millis());
 }
 
 bool wiiu_input_stop_requested(void)
@@ -473,6 +480,7 @@ void start_input_thread(void)
 
   thread_running = 1;
   stop_requested = false;
+  memset(&home, 0, sizeof(home));
   // A finger could have been on the screen when the last stream ended
   touched = 0;
   lastTouched = 0;

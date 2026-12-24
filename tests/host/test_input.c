@@ -50,10 +50,32 @@ static void test_scale(void) {
   CHECK_INT(sum, -10);
 }
 
+static void test_home_once(void) {
+  home_button_t home = {0};
+  CHECK(!home_pressed(&home, true)); // still held from before the stream
+  CHECK(!home_pressed(&home, true));
+  CHECK(!home_pressed(&home, false));
+  CHECK(home_pressed(&home, true)); // a short press is enough
+}
+
+static void test_home_menu_waits(void) {
+  home_button_t home = {0};
+  // The press which ended the stream must not open the HOME menu as well
+  CHECK(!home_let_go(&home, true, 1000));
+  CHECK(!home_let_go(&home, true, 3000));
+  CHECK(!home_let_go(&home, false, 3016));
+  CHECK(!home_let_go(&home, false, 3200));
+  CHECK(!home_let_go(&home, true, 3300)); // pressed again
+  CHECK(!home_let_go(&home, false, 3700));
+  CHECK(home_let_go(&home, false, 3700 + HOME_DELAY));
+}
+
 int main(void) {
   RUN(test_press_once);
   RUN(test_short_press);
   RUN(test_repeat);
   RUN(test_scale);
+  RUN(test_home_once);
+  RUN(test_home_menu_waits);
   return 0;
 }
