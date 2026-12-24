@@ -30,6 +30,13 @@ uint32_t currentTexture;
 static void* decoder;
 static char* decodebuffer;
 
+static float visibleHeight = 1.0f;
+
+float wiiu_decoder_visible_height(void)
+{
+  return visibleHeight;
+}
+
 static void frame_callback(H264DecodeOutput *output) { }
 
 static void createYUVTextures(GX2Texture* yPlane, GX2Texture* uvPlane, uint32_t width, uint32_t height)
@@ -140,6 +147,7 @@ static int wiiu_decoder_setup(int videoFormat, int width, int height, int redraw
     }
   }
   currentTexture = 0;
+  visibleHeight = (float) height / H264_FRAME_HEIGHT(height);
 
   decodebuffer = memalign(H264_MEM_ALIGNMENT, DECODER_BUFFER_SIZE + 64);
   if (decodebuffer == NULL) {

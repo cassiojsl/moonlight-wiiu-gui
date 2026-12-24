@@ -33,6 +33,9 @@ typedef struct {
   GX2Texture uvTex;
 } yuv_texture_t;
 
+// Part of the texture which contains the picture, from 0 to 1
+float wiiu_decoder_visible_height(void);
+
 void* get_frame(void);
 void add_frame(yuv_texture_t* msg);
 

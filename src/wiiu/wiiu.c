@@ -48,7 +48,8 @@ void wiiu_stream_init(void)
     printf("cannot init shader\n");
   }
 
-  GX2InitSampler(&screenSamp, GX2_TEX_CLAMP_MODE_WRAP, GX2_TEX_XY_FILTER_MODE_POINT);
+  // The GamePad has a lower resolution than most streams, without filtering it only shows some of the pixels
+  GX2InitSampler(&screenSamp, GX2_TEX_CLAMP_MODE_CLAMP, GX2_TEX_XY_FILTER_MODE_LINEAR);
 
   GX2ColorBuffer* cb = WHBGfxGetTVColourBuffer();
   tvScreenSize[0] = 1.0f / (float) cb->surface.width;
@@ -156,6 +157,13 @@ void wiiu_stream_fini(void)
 
 void wiiu_stream_begin(void)
 {
+  // The decoder rounds the height up, 1080 becomes 1088. Leave out what isn't part of the picture.
+  float bottom = wiiu_decoder_visible_height();
+  tvAttribs[11] = tvAttribs[15] = bottom;
+  drcAttribs[11] = drcAttribs[15] = bottom;
+  GX2Invalidate(GX2_INVALIDATE_MODE_CPU_ATTRIBUTE_BUFFER, tvAttribs, ATTRIB_SIZE);
+  GX2Invalidate(GX2_INVALIDATE_MODE_CPU_ATTRIBUTE_BUFFER, drcAttribs, ATTRIB_SIZE);
+
   // The frames could be where other textures were before
   GX2Invalidate(GX2_INVALIDATE_MODE_TEXTURE, NULL, 0xffffffff);
 }
