@@ -876,6 +876,28 @@ int gs_get_cover(GS_CLIENT hnd, const SERVER_DATA *server, int appid, void **cov
     return ret;
 }
 
+int gs_get_hostname(const char *address, unsigned short port, int timeout_secs, char **hostname) {
+    char url[256];
+    // The keys are only read for HTTPS
+    HTTP *http = http_create("");
+    if (http == NULL) {
+        return GS_FAILED;
+    }
+    http_set_timeout(http, timeout_secs);
+    HTTP_DATA *data = http_data_alloc();
+    snprintf(url, sizeof(url), "http://%s:%u/serverinfo?uniqueid=" UNIQUE_ID_DEFAULT, address, port);
+    int ret = http_request(http, url, data);
+    if (ret == GS_OK) {
+        ret = xml_status(data->memory, data->size);
+    }
+    if (ret == GS_OK) {
+        ret = xml_search(data->memory, data->size, "hostname", hostname);
+    }
+    http_data_free(data);
+    http_destroy(http);
+    return ret;
+}
+
 void gs_set_cancelled(GS_CLIENT hnd, bool cancelled) {
     http_set_cancelled(hnd->http, cancelled);
 }

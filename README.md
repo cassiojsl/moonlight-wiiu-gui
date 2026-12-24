@@ -9,7 +9,7 @@ Moonlight Wii U is a port of [Moonlight Embedded](https://github.com/moonlight-s
 * Grab the latest version from the [releases page](https://github.com/GaryOderNichts/moonlight-wiiu/releases) and extract it to the root of your SD Card.
 * Ensure your Sunshine/GFE server and Wii U are on the same network.
 * If using GFE, turn on Shield Streaming in the GFE settings.
-* Start Moonlight on the Wii U and enter the IP address of your PC.
+* Start Moonlight on the Wii U. It searches your network, choose your PC once it shows up. If it isn't found, enter its IP address.
 * Enter the PIN shown on the Wii U on your PC. In Sunshine, open the configuration page and go to the PIN tab.
 * Choose an application and press A.
 * Hold HOME for 3 seconds to stop streaming.
@@ -20,7 +20,7 @@ Moonlight Wii U is a port of [Moonlight Embedded](https://github.com/moonlight-s
 The interface works with the buttons of the GamePad, the touch screen, Wii U Pro Controllers and Classic Controllers (Pro). It is available in English and Portuguese and follows the language of the console.
 
 * **Start screen**: lists the applications of the PC. The default application or the last used one is already selected. Press Y to make the selected application the default.
-* **Computers** (X): add, edit and remove up to 16 PCs. The port only needs to be changed if you changed it in Sunshine.
+* **Computers** (X): search the network, add, edit and remove up to 16 PCs. The search finds PCs which use the default port. The port only needs to be changed if you changed it in Sunshine.
 * **Settings** (+): video, audio, controls, connection and session. Press Y to restore the defaults of a section.
 
 ## Configuration file

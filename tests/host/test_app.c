@@ -71,6 +71,7 @@ static void type(const char *text) {
 static void test_first_run(void) {
   begin(0);
   ui_app_init(&app, &config, &fake_backend);
+  press(UI_A); // enter the address instead of searching
   CHECK_INT(app.screen, SCR_KEYPAD);
 
   type("192.168.164");
@@ -94,6 +95,7 @@ static void test_first_run(void) {
 static void test_keypad_navigation(void) {
   begin(0);
   ui_app_init(&app, &config, &fake_backend);
+  press(UI_A); // enter the address instead of searching
   CHECK_INT(app.selected_key, 0);
   press(UI_A);
   press(UI_RIGHT);
@@ -364,6 +366,7 @@ static void test_resume_failed(void) {
 static void test_leave_keypad_without_hosts(void) {
   begin(0);
   ui_app_init(&app, &config, &fake_backend);
+  press(UI_A); // enter the address instead of searching
   CHECK_INT(app.screen, SCR_KEYPAD);
   press(UI_B);
   CHECK_INT(app.screen, SCR_HOSTS);
@@ -372,7 +375,94 @@ static void test_leave_keypad_without_hosts(void) {
   press(UI_B);
   CHECK_INT(app.screen, SCR_HOSTS);
   press(UI_A);
+  CHECK_INT(app.screen, SCR_SEARCH);
+  press(UI_B);
+  press(UI_DOWN);
+  press(UI_A);
   CHECK_INT(app.screen, SCR_KEYPAD);
+}
+
+static void test_search(void) {
+  begin(0);
+  ui_app_init(&app, &config, &fake_backend);
+  CHECK_INT(app.screen, SCR_SEARCH); // nothing to connect to yet
+  CHECK_INT(fake.searches, 1);
+  CHECK(app.searching);
+  send((ui_event_t){.type = EV_SEARCH_PROGRESS, .value = 30});
+  CHECK_INT(app.search_progress, 30);
+  press(UI_Y); // still searching
+  CHECK_INT(fake.searches, 1);
+  send((ui_event_t){.type = EV_FOUND, .address = "192.168.0.9", .text = "Notebook"});
+  send((ui_event_t){.type = EV_FOUND, .address = "192.168.0.15", .text = "PC da sala"});
+  CHECK_INT(app.found_count, 2);
+  send((ui_event_t){.type = EV_SEARCH_DONE});
+  CHECK(!app.searching);
+  CHECK_INT(app.selected_found, 0);
+  press(UI_DOWN);
+  press(UI_A);
+  CHECK_INT(app.screen, SCR_CONNECTING);
+  CHECK_STR(fake.host.address, "192.168.0.15");
+  CHECK_INT(fake.host.port, 47989);
+  CHECK_INT(fake.saved.host_count, 1);
+  CHECK_STR(fake.saved.hosts[0].name, "PC da sala");
+}
+
+static void test_search_keeps_selection(void) {
+  begin(0);
+  ui_app_init(&app, &config, &fake_backend);
+  send((ui_event_t){.type = EV_FOUND, .address = "192.168.0.9", .text = "a"});
+  press(UI_DOWN); // to the manual entry, which moves down with the next result
+  send((ui_event_t){.type = EV_FOUND, .address = "192.168.0.15", .text = "b"});
+  CHECK_INT(app.selected_found, 2);
+  press(UI_A);
+  CHECK_INT(app.screen, SCR_KEYPAD);
+}
+
+static void test_search_again(void) {
+  begin(2);
+  ui_app_init(&app, &config, &fake_backend);
+  press(UI_B);
+  press_times(UI_DOWN, 2);
+  press(UI_A);
+  CHECK_INT(app.screen, SCR_SEARCH);
+  uint32_t old = fake.request;
+  // A PC of the list isn't added again
+  send((ui_event_t){.type = EV_FOUND, .address = "192.168.0.11", .text = "x"});
+  send((ui_event_t){.type = EV_SEARCH_DONE, .value = 0});
+  press(UI_Y);
+  CHECK_INT(fake.searches, 2);
+  CHECK_INT(app.found_count, 0);
+  send((ui_event_t){.type = EV_FOUND, .request = old, .address = "192.168.0.99", .text = "late"});
+  CHECK_INT(app.found_count, 0);
+  send((ui_event_t){.type = EV_FOUND, .address = "192.168.0.11", .text = "x"});
+  int cancels = fake.cancels;
+  press(UI_A); // while still searching
+  CHECK_INT(fake.cancels, cancels + 1);
+  CHECK_INT(app.screen, SCR_CONNECTING);
+  CHECK_INT(config.host_count, 2);
+  CHECK_STR(fake.host.address, "192.168.0.11");
+}
+
+static void test_search_leave(void) {
+  begin(0);
+  ui_app_init(&app, &config, &fake_backend);
+  uint32_t old = fake.request;
+  press(UI_B);
+  CHECK_INT(app.screen, SCR_HOSTS);
+  CHECK_INT(fake.cancels, 1);
+  send((ui_event_t){.type = EV_SEARCH_DONE, .request = old});
+  CHECK_INT(app.screen, SCR_HOSTS);
+}
+
+static void test_search_many(void) {
+  begin(0);
+  ui_app_init(&app, &config, &fake_backend);
+  for (int i = 1; i < 60; i++) {
+    ui_event_t event = {.type = EV_FOUND, .text = "x"};
+    snprintf(event.address, sizeof(event.address), "10.0.0.%u", i & 255u);
+    send(event);
+  }
+  CHECK_INT(app.found_count, HOST_MAX);
 }
 
 static void test_stale_event(void) {
@@ -442,7 +532,7 @@ static void test_hosts_limit(void) {
   ui_app_init(&app, &config, &fake_backend);
   press(UI_B);
   press_times(UI_DOWN, 30);
-  CHECK_INT(app.selected_host, HOST_MAX);
+  CHECK_INT(app.selected_host, HOST_MAX + 1);
   press(UI_A);
   CHECK_INT(app.screen, SCR_HOSTS);
   CHECK(app.notice_is_error);
@@ -486,7 +576,11 @@ static void test_remove_host(void) {
   CHECK_INT(app.screen, SCR_HOSTS);
   press(UI_MINUS);
   press(UI_A);
-  CHECK_INT(app.screen, SCR_KEYPAD); // nothing left
+  CHECK_INT(config.host_count, 0);
+  CHECK_INT(app.screen, SCR_HOSTS);
+  press(UI_MINUS); // there is nothing to remove or to edit
+  press(UI_Y);
+  CHECK_INT(app.screen, SCR_HOSTS);
 }
 
 static void test_edit_host(void) {
@@ -671,6 +765,11 @@ int main(void) {
   RUN(test_error_actions);
   RUN(test_resume_failed);
   RUN(test_leave_keypad_without_hosts);
+  RUN(test_search);
+  RUN(test_search_keeps_selection);
+  RUN(test_search_again);
+  RUN(test_search_leave);
+  RUN(test_search_many);
   RUN(test_stale_event);
   RUN(test_empty_apps);
   RUN(test_many_apps);

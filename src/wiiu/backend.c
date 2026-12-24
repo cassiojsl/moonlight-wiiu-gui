@@ -2,6 +2,7 @@
 #include "wiiu.h"
 #include "job_queue.h"
 #include "log.h"
+#include "net_scan.h"
 #include "connection.h"
 #include "conf_store.h"
 #include "ui_image.h"
@@ -11,6 +12,7 @@
 #include <set_error.h>
 
 #include <curl/curl.h>
+#include <nn/ac.h>
 #include <coreinit/condition.h>
 #include <coreinit/mutex.h>
 #include <coreinit/thread.h>
@@ -50,6 +52,7 @@ static volatile bool quitting;
 static bool working;
 static job_type_t running_job;
 static GS_CLIENT client;
+static volatile bool search_cancelled;
 static stream_state_t stream_state;
 static uint32_t stream_request;
 static bool ended_early;
@@ -227,6 +230,44 @@ static ui_app_entry_t *convert_apps(PAPP_LIST list, int *count)
     (*count)++;
   }
   return apps;
+}
+
+static void search_found(void *context, const char *address)
+{
+  const job_t *job = context;
+  ui_event_t event = {.type = EV_FOUND, .request = job->request};
+  char *name = NULL;
+  // Something else could use the port as well
+  int result = gs_get_hostname(address, DEFAULT_PORT, 2, &name);
+  if (result == GS_OK && name != NULL) {
+    snprintf(event.address, sizeof(event.address), "%s", address);
+    snprintf(event.text, sizeof(event.text), "%s", name);
+    post(&event);
+  } else {
+    wiiu_log("Ignored a device: %s", gs_get_error_message());
+  }
+  free(name);
+}
+
+static bool search_progress(void *context, int percent)
+{
+  const job_t *job = context;
+  ui_event_t event = {.type = EV_SEARCH_PROGRESS, .request = job->request, .value = percent};
+  post(&event);
+  return !search_cancelled;
+}
+
+static void run_search(job_t *job)
+{
+  ui_event_t event = {.type = EV_SEARCH_DONE, .request = job->request};
+  uint32_t address = 0;
+  // Big endian, so this is the host byte order
+  if (NNResult_IsFailure(ACGetAssignedAddress(&address)) || address == 0)
+    event.value = 1;
+  else
+    net_scan(address, DEFAULT_PORT, search_found, search_progress, job);
+  wiiu_log("Search finished, network: %d, cancelled: %d", event.value == 0, search_cancelled);
+  post(&event);
 }
 
 static void run_connect(const job_t *job)
@@ -414,6 +455,7 @@ static void fail_without_client(const job_t *job)
   case JOB_COVER:
   case JOB_STOP:
   case JOB_RESET_KEYS:
+  case JOB_SEARCH:
     break;
   }
 }
@@ -422,6 +464,11 @@ static void run_job(job_t *job)
 {
   if (job->type == JOB_RESET_KEYS) {
     run_reset_keys(job);
+    return;
+  }
+  if (job->type == JOB_SEARCH) {
+    // Doesn't have to wait for the keys
+    run_search(job);
     return;
   }
   if (!ensure_client()) {
@@ -451,6 +498,7 @@ static void run_job(job_t *job)
   case JOB_STOP:
     run_stop(job);
     break;
+  case JOB_SEARCH:
   case JOB_RESET_KEYS:
     break;
   }
@@ -467,6 +515,7 @@ static int network_thread(int argc, const char **argv)
     if (job != NULL) {
       working = true;
       running_job = job->type;
+      search_cancelled = false;
       if (client != NULL)
         gs_set_cancelled(client, false);
     }
@@ -538,6 +587,7 @@ static void backend_pair(uint32_t request, const char pin[5])
 
 static void cancel_locked(void)
 {
+  search_cancelled = true;
   job_queue_cancel(&jobs);
   if (working && client != NULL && job_is_cancellable(running_job))
     gs_set_cancelled(client, true);
@@ -570,6 +620,11 @@ static void backend_reset_keys(uint32_t request)
   push(JOB_RESET_KEYS, request, 0, NULL, NULL, NULL);
 }
 
+static void backend_search(uint32_t request)
+{
+  push(JOB_SEARCH, request, 0, NULL, NULL, NULL);
+}
+
 static bool backend_save(const CONFIGURATION *config)
 {
   return conf_save(config_path, config);
@@ -589,6 +644,7 @@ static const ui_backend_t backend = {
   .quit_app = backend_quit_app,
   .fetch_cover = backend_fetch_cover,
   .reset_keys = backend_reset_keys,
+  .search = backend_search,
   .save = backend_save,
   .random = backend_random,
 };

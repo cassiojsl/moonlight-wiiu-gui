@@ -9,6 +9,7 @@ typedef enum {
   SCR_CONNECTING,
   SCR_HOME,
   SCR_HOSTS,
+  SCR_SEARCH,
   SCR_KEYPAD,
   SCR_EDIT_HOST,
   SCR_PAIRING,
@@ -65,7 +66,10 @@ typedef enum {
   EV_QUIT_FAILED,    // text: details
   EV_COVER,          // value: app id, cover: without pixels if there is none
   EV_KEYS_RESET,
-  EV_KEYS_FAILED
+  EV_KEYS_FAILED,
+  EV_SEARCH_PROGRESS, // value: percent
+  EV_FOUND,           // address, text: name of the PC
+  EV_SEARCH_DONE      // value: 1 if there is no network
 } ui_event_type_t;
 
 typedef struct {
@@ -75,6 +79,7 @@ typedef struct {
   host_status_t status;
   int current_game;
   char text[256];
+  char address[16];
   // Owned by whoever receives the event
   ui_app_entry_t *apps;
   int app_count;
@@ -91,6 +96,7 @@ typedef struct {
   void (*quit_app)(uint32_t request);
   void (*fetch_cover)(uint32_t request, int app_id);
   void (*reset_keys)(uint32_t request);
+  void (*search)(uint32_t request);
   bool (*save)(const CONFIGURATION *config);
   uint32_t (*random)(void);
 } ui_backend_t;
@@ -167,7 +173,15 @@ typedef struct {
   bool autostream_pending;
 
   host_status_t host_status[HOST_MAX];
-  int selected_host; // host_count is the entry to add one
+  int selected_host; // host_count is the entry to search, the next one to enter the address
+
+  // Computers in the network
+  HOST_ENTRY found[HOST_MAX];
+  int found_count;
+  int selected_found; // found_count is the entry to enter the address
+  bool searching;
+  bool no_network;
+  int search_progress;
 
   int edited_host;
   int edit_row;

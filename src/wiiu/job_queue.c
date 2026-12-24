@@ -9,7 +9,7 @@ bool job_is_background(job_type_t type)
 
 bool job_is_cancellable(job_type_t type)
 {
-  return job_is_background(type) || type == JOB_CONNECT || type == JOB_PAIR;
+  return job_is_background(type) || type == JOB_SEARCH || type == JOB_CONNECT || type == JOB_PAIR;
 }
 
 static bool replaces(const job_t *job, const job_t *old)

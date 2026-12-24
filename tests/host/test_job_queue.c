@@ -42,6 +42,11 @@ static void test_background_is_dropped(void) {
   expect_empty();
 }
 
+static void test_search(void) {
+  CHECK(!job_is_background(JOB_SEARCH));
+  CHECK(job_is_cancellable(JOB_SEARCH));
+}
+
 static void test_background_waits(void) {
   push(JOB_CONNECT, 1, 0);
   push(JOB_COVER, 2, 100);
@@ -84,6 +89,7 @@ static void test_kinds(void) {
 int main(void) {
   RUN(test_order);
   RUN(test_background_is_dropped);
+  RUN(test_search);
   RUN(test_background_waits);
   RUN(test_new_probes_replace_old_ones);
   RUN(test_cancel_keeps_stop);

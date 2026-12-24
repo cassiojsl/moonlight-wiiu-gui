@@ -62,6 +62,9 @@ int gs_get_status(GS_CLIENT hnd, PSERVER_DATA server, const char *address, uint1
 void gs_free_status(PSERVER_DATA server);
 
 // Aborts the running request and all following ones until it is set to false. Can be called from any thread.
+// Asks a computer for its name, without needing keys. The caller frees the name.
+int gs_get_hostname(const char *address, unsigned short port, int timeout_secs, char **hostname);
+
 void gs_set_cancelled(GS_CLIENT hnd, bool cancelled);
 
 int gs_start_app(GS_CLIENT hnd, PSERVER_DATA server, PSTREAM_CONFIGURATION config, int appId, bool is_gfe, bool sops,

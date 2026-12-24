@@ -90,7 +90,7 @@ static void approved_screens(void) {
   statuses();
   shot("2-computadores");
 
-  for (int i = 0; i < 3; i++)
+  for (int i = 0; i < 4; i++)
     press(UI_DOWN);
   press(UI_A);
   strcpy(app.input, "192.168.0.1");
@@ -217,6 +217,24 @@ static void other_screens(const char *suffix) {
   press(UI_A);
   send((ui_event_t){.type = EV_START_FAILED, .value = -5, .text = "Bad status 503: Failed to initialize video capture/encoding. Is a display connected?"});
   SHOT("x22-resume-failed");
+  begin();
+  config.host_count = 1;
+  press(UI_B);
+  press(UI_DOWN);
+  SHOT("x23-hosts-search");
+  press(UI_A);
+  send((ui_event_t){.type = EV_SEARCH_PROGRESS, .value = 45});
+  send((ui_event_t){.type = EV_FOUND, .address = "192.168.0.9", .text = "Notebook"});
+  SHOT("x24-searching");
+  send((ui_event_t){.type = EV_FOUND, .address = "192.168.0.15", .text = "PC da sala"});
+  send((ui_event_t){.type = EV_SEARCH_DONE});
+  SHOT("x25-found");
+  press(UI_Y);
+  send((ui_event_t){.type = EV_SEARCH_DONE});
+  SHOT("x26-nothing");
+  press(UI_Y);
+  send((ui_event_t){.type = EV_SEARCH_DONE, .value = 1});
+  SHOT("x27-no-network");
   settings(SEC_VIDEO, 2, "x0-unused");
   SHOT("x17-video");
   settings(SEC_CONTROLS, 2, "x0-unused");

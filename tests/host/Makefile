@@ -8,7 +8,7 @@ CFLAGS  := -std=gnu11 -g -O1 -Wall -Wextra -Wno-unused-parameter -Werror \
            -isystem $(ROOT)/third_party/moonlight-common-c/src $(shell pkg-config --cflags $(PKGS))
 LDLIBS  := $(shell pkg-config --libs $(PKGS)) -lexpat -lz -lm
 
-TESTS   := test_conf test_frame_queue test_canvas test_app test_settings render_screens test_job_queue test_xml test_input
+TESTS   := test_conf test_frame_queue test_canvas test_app test_settings render_screens test_job_queue test_xml test_input test_net_scan
 
 test_conf_SRC := $(ROOT)/src/conf_store.c
 test_frame_queue_SRC := $(ROOT)/src/wiiu/frame_queue.c
@@ -17,6 +17,7 @@ test_app_SRC := $(APP_SRC)
 test_settings_SRC := $(APP_SRC)
 render_screens_SRC := $(APP_SRC) $(ROOT)/src/ui/ui_screens.c $(ROOT)/src/ui/ui_canvas.c
 test_job_queue_SRC := $(ROOT)/src/wiiu/job_queue.c
+test_net_scan_SRC := $(ROOT)/src/wiiu/net_scan.c
 test_input_SRC := $(ROOT)/src/wiiu/input_logic.c
 test_xml_SRC := $(ROOT)/libgamestream/xml.c $(ROOT)/libgamestream/set_error.c
 test_canvas_SRC := $(ROOT)/src/ui/ui_canvas.c $(ROOT)/src/ui/ui_image.c

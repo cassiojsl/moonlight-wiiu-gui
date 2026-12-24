@@ -10,6 +10,7 @@ typedef enum {
   // These wait for everything else and are dropped once something else comes in
   JOB_PROBE,
   JOB_COVER,
+  JOB_SEARCH,
   JOB_CONNECT,
   JOB_PAIR,
   JOB_START,

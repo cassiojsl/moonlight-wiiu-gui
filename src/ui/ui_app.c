@@ -335,7 +335,7 @@ static void open_home(ui_app_t *app)
 static void open_hosts(ui_app_t *app)
 {
   set_screen(app, SCR_HOSTS);
-  app->selected_host = clamp(app->selected_host, 0, app->config->host_count);
+  app->selected_host = clamp(app->selected_host, 0, app->config->host_count + 1);
   app->probe_request = new_request(app);
   for (int i = 0; i < app->config->host_count; i++) {
     app->host_status[i] = HOST_UNKNOWN;
@@ -354,6 +354,18 @@ static void open_keypad(ui_app_t *app, ui_field_t field)
     snprintf(app->input, sizeof(app->input), "%.31s", app->config->hosts[app->edited_host].address);
   else if (field == FIELD_PORT)
     snprintf(app->input, sizeof(app->input), "%u", app->config->hosts[app->edited_host].port);
+}
+
+static void open_search(ui_app_t *app)
+{
+  set_screen(app, SCR_SEARCH);
+  app->found_count = 0;
+  app->selected_found = 0;
+  app->searching = true;
+  app->no_network = false;
+  app->search_progress = 0;
+  app->request = new_request(app);
+  app->backend->search(app->request);
 }
 
 static void open_settings(ui_app_t *app, int section, ui_screen_t from)
@@ -438,10 +450,7 @@ static void remove_host(ui_app_t *app, int index)
   else if (app->host > index)
     app->host--;
 
-  if (config->host_count == 0)
-    open_keypad(app, FIELD_NEW_HOST);
-  else
-    open_hosts(app);
+  open_hosts(app);
   save(app);
 }
 
@@ -526,11 +535,58 @@ static void home_input(ui_app_t *app, uint32_t pressed)
   }
 }
 
+static void add_host(ui_app_t *app, const HOST_ENTRY *host)
+{
+  CONFIGURATION *config = app->config;
+  for (int i = 0; i < config->host_count; i++) {
+    if (strcmp(config->hosts[i].address, host->address) == 0) {
+      connect_host(app, i);
+      return;
+    }
+  }
+  if (config->host_count == HOST_MAX) {
+    open_hosts(app);
+    ui_app_set_notice(app, true, ui_str(STR_HOSTS_FULL));
+    return;
+  }
+  config->hosts[config->host_count++] = *host;
+  connect_host(app, config->host_count - 1);
+  save(app);
+}
+
+static void stop_search(ui_app_t *app)
+{
+  if (app->searching)
+    app->backend->cancel();
+  app->searching = false;
+  // Results which are still on their way are ignored
+  app->request = new_request(app);
+}
+
+static void search_input(ui_app_t *app, uint32_t pressed)
+{
+  int step = (pressed & UI_DOWN ? 1 : 0) - (pressed & UI_UP ? 1 : 0);
+  app->selected_found = clamp(app->selected_found + step, 0, app->found_count);
+
+  if (pressed & UI_A) {
+    stop_search(app);
+    if (app->selected_found < app->found_count)
+      add_host(app, &app->found[app->selected_found]);
+    else
+      open_keypad(app, FIELD_NEW_HOST);
+  } else if ((pressed & UI_Y) && !app->searching) {
+    open_search(app);
+  } else if (pressed & UI_B) {
+    stop_search(app);
+    open_hosts(app);
+  }
+}
+
 static void hosts_input(ui_app_t *app, uint32_t pressed)
 {
   int count = app->config->host_count;
   int step = (pressed & UI_DOWN ? 1 : 0) - (pressed & UI_UP ? 1 : 0);
-  app->selected_host = clamp(app->selected_host + step, 0, count);
+  app->selected_host = clamp(app->selected_host + step, 0, count + 1);
   bool on_host = app->selected_host < count;
 
   if (pressed & UI_A) {
@@ -538,6 +594,8 @@ static void hosts_input(ui_app_t *app, uint32_t pressed)
       connect_host(app, app->selected_host);
     else if (count == HOST_MAX)
       ui_app_set_notice(app, true, ui_str(STR_HOSTS_FULL));
+    else if (app->selected_host == count)
+      open_search(app);
     else
       open_keypad(app, FIELD_NEW_HOST);
   } else if ((pressed & UI_Y) && on_host) {
@@ -575,21 +633,11 @@ static void input_error(ui_app_t *app, ui_string_id_t text)
 
 static void confirm_new_host(ui_app_t *app)
 {
-  CONFIGURATION *config = app->config;
   HOST_ENTRY host;
-  if (!conf_parse_host(app->input, &host)) {
+  if (conf_parse_host(app->input, &host))
+    add_host(app, &host);
+  else
     input_error(app, STR_IP_INVALID);
-    return;
-  }
-  for (int i = 0; i < config->host_count; i++) {
-    if (strcmp(config->hosts[i].address, host.address) == 0) {
-      connect_host(app, i);
-      return;
-    }
-  }
-  config->hosts[config->host_count++] = host;
-  connect_host(app, config->host_count - 1);
-  save(app);
 }
 
 static void confirm_edit(ui_app_t *app)
@@ -725,7 +773,10 @@ static void select_item(ui_app_t *app, int item)
     app->selected_app = clamp(item, 0, app->app_count - 1);
     break;
   case SCR_HOSTS:
-    app->selected_host = clamp(item, 0, app->config->host_count);
+    app->selected_host = clamp(item, 0, app->config->host_count + 1);
+    break;
+  case SCR_SEARCH:
+    app->selected_found = clamp(item, 0, app->found_count);
     break;
   case SCR_KEYPAD:
     app->selected_key = item;
@@ -788,6 +839,9 @@ void ui_app_input(ui_app_t *app, const ui_input_t *input)
     break;
   case SCR_HOSTS:
     hosts_input(app, pressed);
+    break;
+  case SCR_SEARCH:
+    search_input(app, pressed);
     break;
   case SCR_KEYPAD:
     keypad_input(app, pressed);
@@ -892,6 +946,18 @@ static void on_connect_failed(ui_app_t *app, bool keys_broken)
   ui_app_set_notice(app, true, text);
 }
 
+static void on_found(ui_app_t *app, const ui_event_t *event)
+{
+  HOST_ENTRY host;
+  if (app->found_count == HOST_MAX || !conf_parse_host(event->address, &host))
+    return;
+  snprintf(host.name, sizeof(host.name), "%.*s", (int) sizeof(host.name) - 1, event->text);
+  // Stay on the entry for the address if the user moved there
+  if (app->found_count > 0 && app->selected_found == app->found_count)
+    app->selected_found++;
+  app->found[app->found_count++] = host;
+}
+
 static void handle_event(ui_app_t *app, ui_event_t *event)
 {
   switch (event->type) {
@@ -963,6 +1029,16 @@ static void handle_event(ui_app_t *app, ui_event_t *event)
     set_screen(app, SCR_SETTINGS);
     ui_app_set_notice(app, true, ui_str(STR_REPAIR_FAILED));
     break;
+  case EV_SEARCH_PROGRESS:
+    app->search_progress = event->value;
+    break;
+  case EV_FOUND:
+    on_found(app, event);
+    break;
+  case EV_SEARCH_DONE:
+    app->searching = false;
+    app->no_network = event->value == 1;
+    break;
   case EV_PROBED:
   case EV_COVER:
     break;
@@ -1004,7 +1080,7 @@ void ui_app_init(ui_app_t *app, CONFIGURATION *config, const ui_backend_t *backe
   app->autostream_pending = config->autostream;
 
   if (config->host_count == 0) {
-    open_keypad(app, FIELD_NEW_HOST);
+    open_search(app);
     return;
   }
   int host = 0;

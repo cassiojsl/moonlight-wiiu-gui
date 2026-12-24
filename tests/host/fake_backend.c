@@ -48,6 +48,11 @@ static void reset_keys(uint32_t request) {
   fake.request = request;
 }
 
+static void search(uint32_t request) {
+  fake.searches++;
+  fake.request = request;
+}
+
 static bool save(const CONFIGURATION *config) {
   fake.saves++;
   fake.saved = *config;
@@ -60,7 +65,7 @@ static uint32_t get_random(void) {
 }
 
 const ui_backend_t fake_backend = {
-  probe, connect, pair, cancel, start, quit_app, fetch_cover, reset_keys, save, get_random,
+  probe, connect, pair, cancel, start, quit_app, fetch_cover, reset_keys, search, save, get_random,
 };
 
 void fake_reset(void) {

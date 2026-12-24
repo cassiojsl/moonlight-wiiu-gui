@@ -6,6 +6,17 @@ typedef enum { LANG_EN, LANG_PT, LANG_COUNT } ui_lang_t;
 #define UI_STRINGS(X) \
   X(STR_COMPUTERS, "Computers", "Computadores") \
   X(STR_SETTINGS, "Settings", "Configurações") \
+  X(STR_SEARCH, "Search the network", "Buscar na rede") \
+  X(STR_SEARCH_HELP, "Finds PCs with Sunshine", "Encontra os PCs com o Sunshine aberto") \
+  X(STR_SEARCHING, "Searching for computers… %d%%", "Procurando computadores… %d%%") \
+  X(STR_SEARCH_FOUND, "Choose your PC.", "Escolha o seu PC.") \
+  X(STR_SEARCH_NOTHING, "No PC found. Check that Sunshine is open and that the PC is on the same network.", \
+    "Nenhum PC encontrado. Veja se o Sunshine está aberto e se o PC está na mesma rede.") \
+  X(STR_SEARCH_NO_NETWORK, "The Wii U isn't connected to a network. Check the internet settings of the console.", \
+    "O Wii U não está conectado à rede. Confira as configurações de internet do console.") \
+  X(STR_SEARCH_AGAIN, "Search again", "Buscar de novo") \
+  X(STR_IN_LIST, "In the list", "Já está na lista") \
+  X(STR_ENTER_ADDRESS, "Enter the IP address", "Digitar o endereço IP") \
   X(STR_ADD_COMPUTER, "Add computer", "Adicionar computador") \
   X(STR_ADD_COMPUTER_HELP, "Enter the IP address shown on the PC", "Digite o endereço IP mostrado no PC") \
   X(STR_EDIT_COMPUTER, "Edit %s", "Editar %s") \

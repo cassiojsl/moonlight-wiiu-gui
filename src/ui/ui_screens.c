@@ -254,7 +254,7 @@ static void draw_hosts(ui_app_t *app)
     visible = 4;
   }
 
-  int count = config->host_count + 1;
+  int count = config->host_count + 2;
   int first = app->selected_host - visible + 1;
   if (first < 0)
     first = 0;
@@ -262,7 +262,9 @@ static void draw_hosts(ui_app_t *app)
     ui_rect_t rect = {LEFT, top + (i - first) * 104, RIGHT - LEFT, 104};
     bool selected = i == app->selected_host;
     if (i == config->host_count) {
-      row(rect, selected, true, ui_str(STR_ADD_COMPUTER), ui_str(STR_ADD_COMPUTER_HELP), 1000);
+      row(rect, selected, true, ui_str(STR_SEARCH), ui_str(STR_SEARCH_HELP), 1000);
+    } else if (i == config->host_count + 1) {
+      row(rect, selected, true, ui_str(STR_ENTER_ADDRESS), ui_str(STR_ADD_COMPUTER_HELP), 1000);
     } else {
       char address[96];
       format_address(&config->hosts[i], address, sizeof(address));
@@ -274,9 +276,12 @@ static void draw_hosts(ui_app_t *app)
     ui_app_add_area(app, rect, i, UI_A);
   }
 
-  int x = hint(app, LEFT, "A", UI_A, STR_CONNECT);
-  x = hint(app, x, "Y", UI_Y, STR_HINT_EDIT);
-  x = hint(app, x, "-", UI_MINUS, STR_REMOVE);
+  bool on_host = app->selected_host < config->host_count;
+  int x = hint(app, LEFT, "A", UI_A, on_host ? STR_CONNECT : STR_HINT_CHOOSE);
+  if (on_host) {
+    x = hint(app, x, "Y", UI_Y, STR_HINT_EDIT);
+    x = hint(app, x, "-", UI_MINUS, STR_REMOVE);
+  }
   hint(app, x, "+", UI_PLUS, STR_SETTINGS);
   if (app->connected)
     hint_right(app, "B", UI_B, STR_HINT_BACK);
@@ -315,6 +320,49 @@ static void button(ui_app_t *app, ui_rect_t rect, bool selected, const char *tex
   text_mid(rect.x + 28, rect.y + rect.h / 2, selected ? 26 | UI_BOLD : 26, selected ? DARK : WHITE,
            rect.w - 56, text);
   ui_app_add_area(app, rect, item, UI_A);
+}
+
+static void draw_search(ui_app_t *app)
+{
+  char text[128];
+  int top = TOP + 84, visible = 4;
+  header(ui_str(STR_SEARCH));
+  footer();
+
+  if (app->searching) {
+    snprintf(text, sizeof(text), ui_str(STR_SEARCHING), app->search_progress);
+    ui_text(LEFT, TOP + 26, 26, WHITE, RIGHT - LEFT, text);
+    ui_fill((ui_rect_t){LEFT, TOP + 48, RIGHT - LEFT, 4}, 0, LINE);
+    ui_fill((ui_rect_t){LEFT, TOP + 48, (RIGHT - LEFT) * app->search_progress / 100, 4}, 0, WHITE);
+  } else {
+    ui_string_id_t status = app->no_network ? STR_SEARCH_NO_NETWORK
+                            : app->found_count > 0 ? STR_SEARCH_FOUND : STR_SEARCH_NOTHING;
+    ui_text_wrap((ui_rect_t){LEFT, TOP, RIGHT - LEFT, 0}, 26, app->found_count > 0 ? DIM : WHITE, ui_str(status));
+  }
+
+  int first = app->selected_found - visible + 1;
+  if (first < 0)
+    first = 0;
+  for (int i = first; i <= app->found_count && i < first + visible; i++) {
+    ui_rect_t rect = {LEFT, top + (i - first) * 104, RIGHT - LEFT, 104};
+    bool selected = i == app->selected_found;
+    if (i == app->found_count) {
+      row(rect, selected, true, ui_str(STR_ENTER_ADDRESS), ui_str(STR_ADD_COMPUTER_HELP), 1000);
+    } else {
+      const HOST_ENTRY *host = &app->found[i];
+      ui_color_t color = row(rect, selected, true, ui_host_name(host), host->address, 640);
+      for (int k = 0; k < app->config->host_count; k++) {
+        if (strcmp(app->config->hosts[k].address, host->address) == 0)
+          text_right(rect.x + rect.w - 28, rect.y + rect.h / 2, 26, selected ? color : DIM, 420, ui_str(STR_IN_LIST));
+      }
+    }
+    ui_app_add_area(app, rect, i, UI_A);
+  }
+
+  int x = hint(app, LEFT, "A", UI_A, app->selected_found < app->found_count ? STR_CONNECT : STR_HINT_CHOOSE);
+  if (!app->searching)
+    hint(app, x, "Y", UI_Y, STR_SEARCH_AGAIN);
+  hint_right(app, "B", UI_B, STR_HINT_BACK);
 }
 
 static void draw_keypad(ui_app_t *app)
@@ -539,6 +587,9 @@ void ui_draw(ui_app_t *app)
     break;
   case SCR_HOSTS:
     draw_hosts(app);
+    break;
+  case SCR_SEARCH:
+    draw_search(app);
     break;
   case SCR_KEYPAD:
     draw_keypad(app);
