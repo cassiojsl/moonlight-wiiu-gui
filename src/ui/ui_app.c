@@ -755,7 +755,15 @@ static void settings_input(ui_app_t *app, uint32_t pressed)
   }
 
   int row = (pressed & UI_DOWN ? 1 : 0) - (pressed & UI_UP ? 1 : 0);
-  app->setting = clamp(app->setting + row, 0, ui_settings_count(app->section) - 1);
+  int setting = app->setting + row;
+  if (setting >= ui_settings_count(app->section) && app->section < SEC_COUNT - 1) {
+    app->section++;
+    setting = 0;
+  } else if (setting < 0 && app->section > 0) {
+    app->section--;
+    setting = ui_settings_count(app->section) - 1;
+  }
+  app->setting = clamp(setting, 0, ui_settings_count(app->section) - 1);
 
   if (pressed & UI_Y)
     ui_settings_reset(app, app->section);

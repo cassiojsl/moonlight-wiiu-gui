@@ -185,7 +185,7 @@ static void test_navigation(void) {
   CHECK_INT(config.stream.fps, 60);
   press(UI_LEFT);
   CHECK_INT(config.stream.fps, 30);
-  for (int i = 0; i < 9; i++)
+  for (int i = 0; i < 3; i++)
     press(UI_DOWN);
   CHECK_INT(app.setting, 4);
   press(UI_R);
@@ -260,6 +260,27 @@ static void test_save_on_exit(void) {
   CHECK_INT(fake.saved.stream.fps, 30);
 }
 
+static void test_rows_continue_in_next_section(void) {
+  begin();
+  press(UI_UP); // the very first row
+  CHECK_INT(app.section, SEC_VIDEO);
+  CHECK_INT(app.setting, 0);
+  int rows = 0;
+  for (int i = 0; i < SEC_COUNT; i++)
+    rows += ui_settings_count(i);
+  for (int i = 0; i < ui_settings_count(SEC_VIDEO); i++)
+    press(UI_DOWN);
+  CHECK_INT(app.section, SEC_VIDEO + 1);
+  CHECK_INT(app.setting, 0);
+  press(UI_UP);
+  CHECK_INT(app.section, SEC_VIDEO);
+  CHECK_INT(app.setting, ui_settings_count(SEC_VIDEO) - 1);
+  for (int i = 0; i < rows + 3; i++)
+    press(UI_DOWN);
+  CHECK_INT(app.section, SEC_COUNT - 1); // stops at the very last row
+  CHECK_INT(app.setting, ui_settings_count(SEC_COUNT - 1) - 1);
+}
+
 static void test_save_error(void) {
   begin();
   fake.save_fails = true;
@@ -281,6 +302,7 @@ int main(void) {
   RUN(test_reset_keys);
   RUN(test_reset_keys_busy);
   RUN(test_save_on_exit);
+  RUN(test_rows_continue_in_next_section);
   RUN(test_save_error);
   ui_app_fini(&app);
   return 0;
