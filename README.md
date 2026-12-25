@@ -1,5 +1,3 @@
-# Moonlight Wii U
-
 This is a fork of [Moonlight Wii U](https://github.com/GaryOderNichts/moonlight-wiiu) by [GaryOderNichts](https://github.com/GaryOderNichts). It adds an interface to choose applications and to change every setting on the console, without editing `moonlight.conf` on a PC.
 
 **All credit for Moonlight Wii U goes to [GaryOderNichts](https://github.com/GaryOderNichts)**, who ported Moonlight to the Wii U and wrote the video, sound and input code which this version builds upon. If you like it, please support the [original project](https://github.com/GaryOderNichts/moonlight-wiiu).
