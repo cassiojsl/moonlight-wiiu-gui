@@ -2,7 +2,7 @@
 <app version="1">
     <name>Moonlight Wii U</name>
     <coder>GaryOderNichts</coder>
-    <version>v1.7</version>
+    <version>v1.8</version>
     <release_date>20261224000000</release_date>
     <short_description>A Moonlight port for the Nintendo Wii U</short_description>
     <long_description>Moonlight Wii U is a port of Moonlight Embedded, which is an open source client for Sunshine and NVIDIA GameStream.
