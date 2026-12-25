@@ -27,8 +27,9 @@ static uint8_t *screen;
 static uint8_t *pixels;
 static int target_w, target_h, stride;
 static FT_Library ft_library;
-static FT_Face ft_face;
-static int face_px;
+static FT_Face faces[UI_FONT_COUNT];
+static int face_px[UI_FONT_COUNT];
+static ui_font_t preferred;
 static glyph_t glyphs[GLYPH_SLOTS];
 static int glyph_count;
 
@@ -43,12 +44,10 @@ bool ui_canvas_init(const void *font, size_t size)
     ui_canvas_fini();
     return false;
   }
-  if (FT_New_Memory_Face(ft_library, font, (FT_Long) size, 0, &ft_face) != 0) {
-    ft_face = NULL;
+  if (!ui_canvas_add_font(UI_FONT_STANDARD, font, size)) {
     ui_canvas_fini();
     return false;
   }
-  face_px = 0;
   ui_clear((ui_color_t){0, 0, 0, 255});
   return true;
 }
@@ -61,14 +60,39 @@ static void drop_glyphs(void)
   glyph_count = 0;
 }
 
+bool ui_canvas_add_font(ui_font_t slot, const void *font, size_t size)
+{
+  if (faces[slot] != NULL || FT_New_Memory_Face(ft_library, font, (FT_Long) size, 0, &faces[slot]) != 0) {
+    return false;
+  }
+  face_px[slot] = 0;
+  drop_glyphs();
+  return true;
+}
+
+void ui_canvas_prefer_font(ui_font_t slot)
+{
+  if (slot != preferred)
+    drop_glyphs();
+  preferred = slot;
+}
+
+static bool has_glyph(ui_font_t slot, uint32_t code)
+{
+  return faces[slot] != NULL && FT_Get_Char_Index(faces[slot], code) != 0;
+}
+
 void ui_canvas_fini(void)
 {
   drop_glyphs();
-  if (ft_face != NULL)
-    FT_Done_Face(ft_face);
+  for (int i = 0; i < UI_FONT_COUNT; i++) {
+    if (faces[i] != NULL)
+      FT_Done_Face(faces[i]);
+    faces[i] = NULL;
+  }
+  preferred = UI_FONT_STANDARD;
   if (ft_library != NULL)
     FT_Done_FreeType(ft_library);
-  ft_face = NULL;
   ft_library = NULL;
   free(screen);
   screen = NULL;
@@ -303,9 +327,18 @@ static const glyph_t *get_glyph(uint32_t code, int px)
     return get_glyph(code, px);
   }
 
-  if (face_px != (px & ~UI_BOLD)) {
-    face_px = px & ~UI_BOLD;
-    FT_Set_Pixel_Sizes(ft_face, 0, face_px);
+  int f = preferred;
+  if (!has_glyph(f, code)) {
+    f = 0;
+    while (f < UI_FONT_COUNT && !has_glyph(f, code))
+      f++;
+    // This one draws the replacement for unknown characters
+    if (f == UI_FONT_COUNT)
+      f = UI_FONT_STANDARD;
+  }
+  if (face_px[f] != (px & ~UI_BOLD)) {
+    face_px[f] = px & ~UI_BOLD;
+    FT_Set_Pixel_Sizes(faces[f], 0, face_px[f]);
   }
 
   glyph_t *glyph = &glyphs[slot];
@@ -313,9 +346,9 @@ static const glyph_t *get_glyph(uint32_t code, int px)
   glyph->px = px;
   glyph_count++;
 
-  if (FT_Load_Char(ft_face, code, FT_LOAD_DEFAULT) != 0)
+  if (FT_Load_Char(faces[f], code, FT_LOAD_DEFAULT) != 0)
     return glyph;
-  FT_GlyphSlot source = ft_face->glyph;
+  FT_GlyphSlot source = faces[f]->glyph;
   if (px & UI_BOLD)
     FT_GlyphSlot_Embolden(source);
   glyph->advance = source->advance.x >> 6;
@@ -406,6 +439,51 @@ int ui_text(int x, int baseline, int px, ui_color_t color, int max_w, const char
   return width + draw_glyph(x + width, baseline, px, color, ELLIPSIS);
 }
 
+// Chinese and Japanese don't separate words, a line can end after almost every character
+static bool is_cjk(uint32_t code)
+{
+  return (code >= 0x2e80 && code < 0xa000) || (code >= 0xf900 && code < 0xfb00) || (code >= 0xff00 && code < 0xffe0);
+}
+
+// Characters which belong to the one before them
+static bool never_first(uint32_t code)
+{
+  static const uint32_t codes[] = {
+    '!', ')', ',', '.', ':', ';', '?', '%', 0x2019, 0x201d, 0x2026, 0x3001, 0x3002, 0x300d, 0x300f, 0x3011,
+    0x3041, 0x3043, 0x3045, 0x3047, 0x3049, 0x3063, 0x3083, 0x3085, 0x3087,
+    0x30a1, 0x30a3, 0x30a5, 0x30a7, 0x30a9, 0x30c3, 0x30e3, 0x30e5, 0x30e7, 0x30fc,
+    0xff01, 0xff05, 0xff09, 0xff0c, 0xff0e, 0xff1a, 0xff1b, 0xff1f,
+  };
+  for (size_t i = 0; i < sizeof(codes) / sizeof(*codes); i++) {
+    if (codes[i] == code)
+      return true;
+  }
+  return false;
+}
+
+static bool never_last(uint32_t code)
+{
+  return code == '(' || code == 0x2018 || code == 0x201c || code == 0x300c || code == 0x300e || code == 0x3010 ||
+         code == 0xff08;
+}
+
+// The last place up to the limit where a line can end, the start of the text if there is none
+static const char *line_end(const char *text, const char *limit)
+{
+  const char *end = text, *position = text;
+  uint32_t before = 0;
+  while (position <= limit && *position != '\0') {
+    const char *next = position;
+    uint32_t code = next_code(&next);
+    if (before != 0 && before != ' ' &&
+        (code == ' ' || ((is_cjk(before) || is_cjk(code)) && !never_first(code) && !never_last(before))))
+      end = position;
+    before = code;
+    position = next;
+  }
+  return end;
+}
+
 int ui_text_wrap(ui_rect_t rect, int px, ui_color_t color, const char *utf8)
 {
   int size = px & ~UI_BOLD;
@@ -420,12 +498,10 @@ int ui_text_wrap(ui_rect_t rect, int px, ui_color_t color, const char *utf8)
       end = newline;
       next = newline + 1;
     } else if (*end != '\0') {
-      // Go back to the last space, long words are split
-      const char *space = end;
-      while (space > utf8 && *space != ' ')
-        space--;
-      if (space > utf8)
-        next = end = space;
+      // Long words are split
+      const char *last = line_end(utf8, end);
+      if (last > utf8)
+        next = end = last;
       if (end == utf8)
         next_code(&end), next = end;
       while (*next == ' ')

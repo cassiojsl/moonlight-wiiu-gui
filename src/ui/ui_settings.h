@@ -3,7 +3,7 @@
 
 #include "ui_app.h"
 
-typedef enum { SEC_VIDEO, SEC_AUDIO, SEC_CONTROLS, SEC_NETWORK, SEC_SESSION, SEC_COUNT } ui_section_t;
+typedef enum { SEC_VIDEO, SEC_AUDIO, SEC_CONTROLS, SEC_NETWORK, SEC_SESSION, SEC_INTERFACE, SEC_COUNT } ui_section_t;
 
 const char *ui_settings_section_name(ui_section_t section);
 int ui_settings_count(ui_section_t section);

@@ -33,7 +33,7 @@ The stream itself still works like in the original. This version changes what ha
 * **Menu during the stream**: press HOME to go back to the stream or to end it.
 * **Errors which help**: they explain what happened, and a stream which fails can start again by itself.
 * **Sound where you want it**: on the TV, the GamePad or both.
-* **English and Portuguese**, depending on the language of the console.
+* **Twelve languages**: English, Portuguese, French, German, Italian, Spanish, Dutch, Russian, Japanese, Korean, and simplified and traditional Chinese. It follows the language of the console, and another one can be chosen in the settings.
 
 ### More options
 
@@ -92,7 +92,7 @@ HOME opens the menu during the stream. The interface also works with the touch s
 
 ## Running the tests
 
-The configuration and the interface can be tested on Linux. This needs gcc, make, pkg-config, freetype, libpng, expat and the DejaVu fonts.  
+The configuration and the interface can be tested on Linux. This needs gcc, make, pkg-config, freetype, libpng, expat and the DejaVu fonts. Noto Sans CJK is used for Chinese, Japanese and Korean if it is installed.  
 Run `make -C tests/host`. The screens are written to `tests/host/out/screens`.
 
 ---

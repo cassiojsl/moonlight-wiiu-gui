@@ -93,12 +93,18 @@ const char *ui_app_name(const ui_app_t *app, int id)
   return ui_str(STR_OTHER_APP);
 }
 
+static bool has_decimal_comma(ui_lang_t language)
+{
+  return language != LANG_EN && language != LANG_JA && language != LANG_KO && language != LANG_ZH &&
+         language != LANG_TW;
+}
+
 void ui_format_bitrate(char *out, size_t size, int kbps)
 {
   if (kbps % 1000 == 0)
     snprintf(out, size, "%d Mbps", kbps / 1000);
   else if (kbps % 100 == 0)
-    snprintf(out, size, "%d%c%d Mbps", kbps / 1000, ui_get_language() == LANG_PT ? ',' : '.', kbps / 100 % 10);
+    snprintf(out, size, "%d%c%d Mbps", kbps / 1000, has_decimal_comma(ui_get_language()) ? ',' : '.', kbps / 100 % 10);
   else
     snprintf(out, size, "%d kbps", kbps);
 }
@@ -1201,6 +1207,7 @@ void ui_app_init(ui_app_t *app, CONFIGURATION *config, const ui_backend_t *backe
   app->config = config;
   app->backend = backend;
   app->autostream_pending = config->autostream;
+  ui_set_language(config->language);
 
   if (config->host_count == 0) {
     open_search(app);

@@ -17,6 +17,13 @@ typedef struct { uint8_t *px; int w, h; } ui_image_t; // RGBA without padding
 
 // The font has to stay in memory
 bool ui_canvas_init(const void *font, size_t size);
+
+// The fonts of the console. The standard one is the font of ui_canvas_init.
+typedef enum { UI_FONT_STANDARD, UI_FONT_CHINESE, UI_FONT_KOREAN, UI_FONT_TAIWANESE, UI_FONT_COUNT } ui_font_t;
+// For characters which the standard font doesn't have. Has to stay valid like the first one.
+bool ui_canvas_add_font(ui_font_t slot, const void *font, size_t size);
+// Looks for characters in this font first, the same one can look different in Chinese and Japanese
+void ui_canvas_prefer_font(ui_font_t slot);
 void ui_canvas_fini(void);
 uint8_t *ui_canvas_pixels(void); // of the screen
 // Draws to another image from now on, row is the distance between two rows in pixels.

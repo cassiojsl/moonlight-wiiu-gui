@@ -101,17 +101,19 @@ static void test_every_option(void) {
   CHECK(ui_settings_is_action(SEC_NETWORK, 3));
   CHECK_STR(value(SEC_NETWORK, 3), "");
 
-  CHECK_INT(ui_settings_count(SEC_SESSION), 6);
-  check_values(SEC_SESSION, 1, VALUES("All", "2", "3", "4", "6", "8", "10", "15", "20"));
-  CHECK_INT(config.app_limit, 20);
-  check_values(SEC_SESSION, 2, VALUES("Off", "On"));
-  CHECK(config.animations);
-  check_values(SEC_SESSION, 3, VALUES("Off", "On"));
+  CHECK_INT(ui_settings_count(SEC_SESSION), 4);
+  check_values(SEC_SESSION, 1, VALUES("Off", "On"));
   CHECK(config.autostream);
-  check_values(SEC_SESSION, 4, VALUES("Ask", "Close it"));
+  check_values(SEC_SESSION, 2, VALUES("Ask", "Close it"));
   CHECK(config.close_other);
-  check_values(SEC_SESSION, 5, VALUES("Off", "On"));
+  check_values(SEC_SESSION, 3, VALUES("Off", "On"));
   CHECK(config.quitappafter);
+
+  CHECK_INT(ui_settings_count(SEC_INTERFACE), 3);
+  check_values(SEC_INTERFACE, 1, VALUES("All", "2", "3", "4", "6", "8", "10", "15", "20"));
+  CHECK_INT(config.app_limit, 20);
+  check_values(SEC_INTERFACE, 2, VALUES("Off", "On"));
+  CHECK(config.animations);
 
   for (int s = 0; s < SEC_COUNT; s++) {
     CHECK(ui_settings_section_name(s)[0] != 0);
@@ -184,10 +186,28 @@ static void test_default_app(void) {
   CHECK_STR(config.default_app, "Steam");
 }
 
+static void test_language(void) {
+  begin();
+  CHECK_STR(value(SEC_INTERFACE, 0), "Automatic");
+  ui_settings_step(&app, SEC_INTERFACE, 0, 1);
+  CHECK_STR(value(SEC_INTERFACE, 0), "English");
+  // Changes at once, with the name in its own language
+  ui_settings_step(&app, SEC_INTERFACE, 0, 1);
+  CHECK_INT(config.language, LANG_PT);
+  CHECK_STR(value(SEC_INTERFACE, 0), "Português");
+  CHECK_STR(ui_str(STR_CANCEL), "Cancelar");
+  for (int i = 0; i < 20; i++)
+    ui_settings_step(&app, SEC_INTERFACE, 0, 1);
+  CHECK_INT(config.language, LANG_COUNT - 1);
+  ui_settings_reset(&app, SEC_INTERFACE);
+  CHECK_INT(config.language, LANG_AUTO);
+  CHECK_STR(ui_str(STR_CANCEL), "Cancel");
+}
+
 static void test_navigation(void) {
   begin();
   press(UI_L);
-  CHECK_INT(app.section, SEC_SESSION);
+  CHECK_INT(app.section, SEC_INTERFACE);
   press(UI_R);
   CHECK_INT(app.section, SEC_VIDEO);
   press(UI_DOWN);
@@ -309,6 +329,7 @@ int main(void) {
   RUN(test_auto_label);
   RUN(test_reset_section);
   RUN(test_default_app);
+  RUN(test_language);
   RUN(test_navigation);
   RUN(test_reset_keys);
   RUN(test_reset_keys_busy);

@@ -44,6 +44,24 @@ typedef enum {
   AUDIO_OUTPUT_GAMEPAD,
 } audio_outputs;
 
+// The names in the configuration file have the same order
+typedef enum {
+  LANG_AUTO, // like the console
+  LANG_EN,
+  LANG_PT,
+  LANG_FR,
+  LANG_DE,
+  LANG_IT,
+  LANG_ES,
+  LANG_NL,
+  LANG_RU,
+  LANG_JA,
+  LANG_KO,
+  LANG_ZH, // simplified
+  LANG_TW, // traditional
+  LANG_COUNT
+} ui_lang_t;
+
 typedef struct _CONFIGURATION {
   // bitrate stays -1 while automatic, see conf_effective_bitrate()
   STREAM_CONFIGURATION stream;
@@ -58,6 +76,7 @@ typedef struct _CONFIGURATION {
   audio_outputs audio_output;
   int app_limit; // on the start screen, 0 for all
   bool animations;
+  ui_lang_t language;
   bool auto_retry; // when a stream fails
   bool close_other; // app which is open on the PC, without asking
   bool quitappafter;

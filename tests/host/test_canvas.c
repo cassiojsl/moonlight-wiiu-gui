@@ -6,6 +6,7 @@
 #include <png.h>
 #include <zlib.h>
 
+#define CJK_FONT "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc"
 #define FONT "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
 
 static const ui_color_t BLACK = {0, 0, 0, 255};
@@ -106,6 +107,46 @@ static void test_wrap(void) {
   ui_text_wrap(rect, 24, WHITE, "umapalavraextremamentecompridaquenaocabeemumalinha");
 }
 
+static void test_wrap_without_spaces(void) {
+  int one = ui_text_wrap((ui_rect_t){100, 100, 1000, 400}, 24, WHITE, "あ");
+  int width = ui_text_width("あ", 24);
+
+  // Ten characters in lines of four
+  ui_rect_t rect = {100, 100, width * 4, 400};
+  CHECK_INT(ui_text_wrap(rect, 24, WHITE, "あいうえおかきくけこ"), one * 3);
+  // Doesn't go back to the space at the start
+  CHECK_INT(ui_text_wrap(rect, 24, WHITE, "a あいうえおか"), one * 2);
+  // A line can't start with a full stop, it takes the character before it along
+  CHECK_INT(ui_text_wrap(rect, 24, WHITE, "あいうえ。あいう"), one * 3);
+  // Korean has spaces
+  CHECK_INT(ui_text_wrap(rect, 24, WHITE, "가나 다라마"), one * 2);
+}
+
+static void test_more_fonts(void) {
+  // Not in DejaVu Sans, which draws a box for it
+  int before = ui_text_width("漢", 24);
+  static uint8_t other[40000000];
+  FILE *f = fopen(CJK_FONT, "rb");
+  if (f == NULL) {
+    printf("skipped, no " CJK_FONT "\n");
+    return;
+  }
+  size_t size = fread(other, 1, sizeof(other), f);
+  fclose(f);
+  int latin = ui_text_width("abc", 24);
+  CHECK(!ui_canvas_add_font(UI_FONT_CHINESE, "x", 1));
+  CHECK(ui_canvas_add_font(UI_FONT_CHINESE, other, size));
+  CHECK_INT(ui_text_width("漢", 24), 24);
+  CHECK(before != 24);
+  CHECK_INT(ui_text_width("abc", 24), latin);
+  ui_canvas_prefer_font(UI_FONT_CHINESE);
+  CHECK(ui_text_width("abc", 24) != latin);
+  // A font which the console doesn't have
+  ui_canvas_prefer_font(UI_FONT_KOREAN);
+  CHECK_INT(ui_text_width("abc", 24), latin);
+  ui_canvas_prefer_font(UI_FONT_STANDARD);
+}
+
 static void test_many_glyphs(void) {
   char text[2] = "a";
   for (int px = 10; px < 60; px++)
@@ -184,9 +225,11 @@ int main(void) {
   RUN(test_ellipsis);
   RUN(test_utf8);
   RUN(test_wrap);
+  RUN(test_wrap_without_spaces);
   RUN(test_many_glyphs);
   RUN(test_png);
   RUN(test_bad_png);
+  RUN(test_more_fonts);
   ui_canvas_fini();
   return 0;
 }

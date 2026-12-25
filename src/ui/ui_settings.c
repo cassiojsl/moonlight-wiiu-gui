@@ -28,9 +28,10 @@ typedef enum {
   OPT_AUTOSTREAM,
   OPT_CLOSE_OTHER,
   OPT_QUIT_AFTER,
+  OPT_LANGUAGE,
 } option_t;
 
-#define MAX_ROWS 6
+#define MAX_ROWS 5
 
 static const struct {
   ui_string_id_t name;
@@ -41,8 +42,8 @@ static const struct {
   [SEC_AUDIO] = {STR_AUDIO, 3, {OPT_AUDIO_OUTPUT, OPT_SURROUND, OPT_LOCALAUDIO}},
   [SEC_CONTROLS] = {STR_CONTROLS, 5, {OPT_GAMEPAD_CONTROL, OPT_LAYOUT, OPT_TOUCH, OPT_SENSITIVITY, OPT_VIEWONLY}},
   [SEC_NETWORK] = {STR_NETWORK, 4, {OPT_REMOTE, OPT_PACKET, OPT_AUTO_RETRY, OPT_RESET_KEYS}},
-  [SEC_SESSION] = {STR_SESSION, 6, {OPT_DEFAULT_APP, OPT_APP_LIMIT, OPT_ANIMATIONS, OPT_AUTOSTREAM, OPT_CLOSE_OTHER,
-                                    OPT_QUIT_AFTER}},
+  [SEC_SESSION] = {STR_SESSION, 4, {OPT_DEFAULT_APP, OPT_AUTOSTREAM, OPT_CLOSE_OTHER, OPT_QUIT_AFTER}},
+  [SEC_INTERFACE] = {STR_INTERFACE, 3, {OPT_LANGUAGE, OPT_APP_LIMIT, OPT_ANIMATIONS}},
 };
 
 // The values of an option in the order they are shown
@@ -81,6 +82,9 @@ static const choices_t options[] = {
   [OPT_AUTOSTREAM] = {STR_AUTOSTREAM, STR_AUTOSTREAM_HELP, 2, {0, 1}},
   [OPT_CLOSE_OTHER] = {STR_CLOSE_OTHER, STR_CLOSE_OTHER_HELP, 2, {0, 1}},
   [OPT_QUIT_AFTER] = {STR_QUIT_AFTER, STR_QUIT_AFTER_HELP, 2, {0, 1}},
+  [OPT_LANGUAGE] = {STR_LANGUAGE, STR_LANGUAGE_HELP, LANG_COUNT,
+                    {LANG_AUTO, LANG_EN, LANG_PT, LANG_FR, LANG_DE, LANG_IT, LANG_ES, LANG_NL, LANG_RU, LANG_JA,
+                     LANG_KO, LANG_ZH, LANG_TW}},
 };
 
 static int get(const CONFIGURATION *config, option_t option)
@@ -107,6 +111,7 @@ static int get(const CONFIGURATION *config, option_t option)
   case OPT_AUTOSTREAM: return config->autostream;
   case OPT_CLOSE_OTHER: return config->close_other;
   case OPT_QUIT_AFTER: return config->quitappafter;
+  case OPT_LANGUAGE: return config->language;
   case OPT_RESET_KEYS:
   case OPT_DEFAULT_APP:
     break;
@@ -141,6 +146,10 @@ static void set(CONFIGURATION *config, option_t option, int value)
   case OPT_AUTOSTREAM: config->autostream = value; break;
   case OPT_CLOSE_OTHER: config->close_other = value; break;
   case OPT_QUIT_AFTER: config->quitappafter = value; break;
+  case OPT_LANGUAGE:
+    config->language = value;
+    ui_set_language(value);
+    break;
   case OPT_RESET_KEYS:
   case OPT_DEFAULT_APP:
     break;
@@ -223,6 +232,9 @@ void ui_settings_value(const ui_app_t *app, ui_section_t section, int row, char 
       snprintf(out, size, "%s", ui_str(STR_ALL));
     else
       snprintf(out, size, "%d", value);
+    break;
+  case OPT_LANGUAGE:
+    snprintf(out, size, "%s", ui_language_name(value));
     break;
   case OPT_CLOSE_OTHER:
     snprintf(out, size, "%s", ui_str(value ? STR_CLOSE_IT : STR_ASK));

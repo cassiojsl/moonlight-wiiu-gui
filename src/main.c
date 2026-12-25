@@ -42,7 +42,6 @@
 void Debug_Init();
 #endif
 
-#define LANGUAGE_PORTUGUESE 9
 
 static CONFIGURATION config;
 static ui_app_t app;
@@ -66,7 +65,21 @@ static ui_lang_t system_language(void) {
   };
   UCError error = UCReadSysConfig(handle, 1, &setting);
   UCClose(handle);
-  return error == UC_ERROR_OK && language == LANGUAGE_PORTUGUESE ? LANG_PT : LANG_EN;
+
+  // In the order of the console
+  static const ui_lang_t languages[] = {
+    LANG_JA, LANG_EN, LANG_FR, LANG_DE, LANG_IT, LANG_ES, LANG_ZH, LANG_KO, LANG_NL, LANG_PT, LANG_RU, LANG_TW,
+  };
+  if (error != UC_ERROR_OK || language >= sizeof(languages) / sizeof(*languages))
+    return LANG_EN;
+  return languages[language];
+}
+
+static void add_font(ui_font_t slot, OSSharedDataType type) {
+  void *font = NULL;
+  uint32_t size = 0;
+  if (!OSGetSharedData(type, 0, &font, &size) || !ui_canvas_add_font(slot, font, size))
+    wiiu_log("Font %d is missing", slot);
 }
 
 static void begin_stream(void) {
@@ -189,7 +202,7 @@ int main(int argc, char* argv[]) {
   void *font = NULL;
   uint32_t font_size = 0;
   OSGetSharedData(OS_SHAREDDATATYPE_FONT_STANDARD, 0, &font, &font_size);
-  ui_set_language(system_language());
+  ui_set_console_language(system_language());
 
   // The app can be installed without this folder
   mkdir(MOONLIGHT_WIIU_PATH, 0777);
@@ -201,6 +214,11 @@ int main(int argc, char* argv[]) {
   bool network_done = true;
   bool ready = wiiu_present_init();
   ready = ui_canvas_init(font, font_size) && ready;
+  if (ready) {
+    add_font(UI_FONT_CHINESE, OS_SHAREDDATATYPE_FONT_CHINESE);
+    add_font(UI_FONT_KOREAN, OS_SHAREDDATATYPE_FONT_KOREAN);
+    add_font(UI_FONT_TAIWANESE, OS_SHAREDDATATYPE_FONT_TAIWANESE);
+  }
   ready = wiiu_backend_init(MOONLIGHT_WIIU_PATH "/keys", MOONLIGHT_WIIU_PATH "/moonlight.conf") && ready;
   if (ready) {
     ui_app_init(&app, &config, wiiu_backend());

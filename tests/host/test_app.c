@@ -1007,23 +1007,40 @@ static void test_dirty(void) {
 }
 
 static void test_strings(void) {
-  for (int i = 0; i < STR_COUNT; i++) {
-    const char *text[2];
-    for (int l = 0; l < LANG_COUNT; l++) {
+  for (int l = LANG_EN; l < LANG_COUNT; l++) {
+    for (int i = 0; i < STR_COUNT; i++) {
+      ui_set_language(LANG_EN);
+      const char *a = ui_str(i);
       ui_set_language(l);
-      text[l] = ui_str(i);
-      CHECK(text[l] != NULL && text[l][0] != 0);
+      const char *b = ui_str(i);
+      CHECK(b != NULL && b[0] != 0);
+      // all need the same placeholders in the same order
+      while ((a = strchr(a, '%')) && (b = strchr(b, '%'))) {
+        CHECK_INT(a[1], b[1]);
+        a += 2;
+        b += 2;
+      }
+      CHECK(a == NULL && (b == NULL || strchr(b, '%') == NULL));
     }
-    // both need the same placeholders
-    const char *a = text[0], *b = text[1];
-    while ((a = strchr(a, '%')) && (b = strchr(b, '%'))) {
-      CHECK_INT(a[1], b[1]);
-      a++;
-      b++;
-    }
-    CHECK(a == NULL && (b == NULL || strchr(b, '%') == NULL));
+    // English is used for a missing text, which would be easy to overlook
+    CHECK(l == LANG_EN || strcmp(ui_str(STR_RETRY), "Try again") != 0);
+    CHECK(ui_language_name(l)[0] != 0);
   }
   ui_set_language(LANG_EN);
+}
+
+static void test_language(void) {
+  ui_set_console_language(LANG_FR);
+  begin_home(0);
+  CHECK_STR(ui_str(STR_CANCEL), "Annuler");
+  CHECK_STR(ui_language_name(LANG_AUTO), "Automatique");
+  const ui_backend_t *backend = app.backend;
+  ui_app_fini(&app);
+  config.language = LANG_DE;
+  ui_app_init(&app, &config, backend);
+  CHECK_STR(ui_str(STR_CANCEL), "Abbrechen");
+  ui_set_console_language(LANG_EN);
+  ui_set_language(LANG_AUTO);
 }
 
 static void test_formats(void) {
@@ -1091,6 +1108,7 @@ int main(void) {
   RUN(test_pair_while_playing);
   RUN(test_dirty);
   RUN(test_strings);
+  RUN(test_language);
   RUN(test_formats);
   ui_app_fini(&app);
   return 0;

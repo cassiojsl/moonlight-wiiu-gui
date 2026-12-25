@@ -59,9 +59,44 @@ static const uint8_t *with_sprites(void) {
   return out;
 }
 
+// Every language is checked, but only some of them are written to files
+static bool write_files = true;
+static const char *shot_name = "";
+static int problems;
+
+static void problem(const char *what, const char *text) {
+  printf("FAIL language %d, %s: %s: %s\n", ui_get_language(), shot_name, what, text);
+  problems++;
+}
+
+// The linker sends the calls of the interface here. A shortened text is fine for names, but not for our own.
+int __real_ui_text(int x, int baseline, int px, ui_color_t color, int max_w, const char *utf8);
+int __wrap_ui_text(int x, int baseline, int px, ui_color_t color, int max_w, const char *utf8) {
+  if (ui_text_width(utf8, px) > max_w && strstr(utf8, "WWW") == NULL)
+    problem("too long", utf8);
+  return __real_ui_text(x, baseline, px, color, max_w, utf8);
+}
+
+int __real_ui_text_wrap(ui_rect_t rect, int px, ui_color_t color, const char *utf8);
+int __wrap_ui_text_wrap(ui_rect_t rect, int px, ui_color_t color, const char *utf8) {
+  int height = __real_ui_text_wrap(rect, px, color, utf8);
+  if (color.a > 0 && rect.y + height > 648)
+    problem("covers the footer", utf8);
+  return height;
+}
+
 static void shot(const char *name) {
   char path[256];
+  shot_name = name;
   ui_draw(&app);
+  for (int i = 0; i < app.area_count; i++) {
+    for (int k = 0; k < i; k++) {
+      // L and R are close to each other
+      ui_rect_t a = app.areas[i].rect, b = app.areas[k].rect;
+      if (a.y == 648 && b.y == 648 && a.x + 10 < b.x + b.w && b.x + 10 < a.x + a.w)
+        problem("hints overlap", "");
+    }
+  }
   for (int i = 0; i < app.area_count; i++) {
     ui_rect_t r = app.areas[i].rect;
     if (r.x < 0 || r.y < 0 || r.x + r.w > UI_W || r.y + r.h > UI_H) {
@@ -74,6 +109,8 @@ static void shot(const char *name) {
       exit(1);
     }
   }
+  if (!write_files)
+    return;
   snprintf(path, sizeof(path), "out/screens/%s.png", name);
   png_image image = {.version = PNG_IMAGE_VERSION, .width = UI_W, .height = UI_H, .format = PNG_FORMAT_RGBA};
   CHECK(png_image_write_to_file(&image, path, 0, with_sprites(), 0, NULL));
@@ -333,6 +370,24 @@ static void other_screens(const char *suffix) {
   SHOT("x19-session");
 }
 
+static void all_settings(const char *suffix) {
+  char name[64];
+  for (int section = 0; section < SEC_COUNT; section++) {
+    for (int row = 0; row < ui_settings_count(section); row++) {
+      snprintf(name, sizeof(name), "s%d-%d-%s", section, row, suffix);
+      settings(section, row, name);
+      // The widest value isn't the default one
+      for (int i = 0; i < 12 && !ui_settings_is_action(section, row) && section != SEC_INTERFACE; i++) {
+        ui_settings_step(&app, section, row, 1);
+        bool files = write_files;
+        write_files = false;
+        shot(name);
+        write_files = files;
+      }
+    }
+  }
+}
+
 int main(int argc, char **argv) {
   static uint8_t font[4000000];
   FILE *f = fopen(argc > 1 ? argv[1] : "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", "rb");
@@ -343,11 +398,28 @@ int main(int argc, char **argv) {
   mkdir("out", 0755);
   mkdir("out/screens", 0755);
 
-  ui_set_language(LANG_PT);
-  approved_screens();
-  other_screens("pt");
-  ui_set_language(LANG_EN);
-  other_screens("en");
+  static uint8_t other[40000000];
+  FILE *cjk = fopen("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", "rb");
+  if (cjk != NULL) {
+    size = fread(other, 1, sizeof(other), cjk);
+    fclose(cjk);
+    CHECK(ui_canvas_add_font(UI_FONT_CHINESE, other, size));
+    CHECK(ui_canvas_add_font(UI_FONT_KOREAN, other, size));
+    CHECK(ui_canvas_add_font(UI_FONT_TAIWANESE, other, size));
+  }
+
+  // Everything can be written with a second argument
+  for (int l = LANG_EN; l < LANG_COUNT; l++) {
+    char suffix[16];
+    ui_set_console_language(l);
+    write_files = l == LANG_EN || l == LANG_PT || argc > 2;
+    snprintf(suffix, sizeof(suffix), l == LANG_EN ? "en" : l == LANG_PT ? "pt" : "%d", l);
+    other_screens(suffix);
+    all_settings(suffix);
+    if (l == LANG_PT)
+      approved_screens();
+  }
+  CHECK_INT(problems, 0);
   ui_app_fini(&app);
   ui_canvas_fini();
   printf("ok render_screens\n");

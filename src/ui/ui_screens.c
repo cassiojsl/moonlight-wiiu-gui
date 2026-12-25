@@ -660,8 +660,16 @@ static void draw_dialog(ui_app_t *app)
   hint_right(app, "B", UI_B, STR_HINT_BACK);
 }
 
+static void prefer_font(void)
+{
+  ui_lang_t language = ui_get_language();
+  ui_canvas_prefer_font(language == LANG_ZH ? UI_FONT_CHINESE : language == LANG_KO ? UI_FONT_KOREAN :
+                        language == LANG_TW ? UI_FONT_TAIWANESE : UI_FONT_STANDARD);
+}
+
 void ui_draw_selected(ui_app_t *app)
 {
+  prefer_font();
   app->area_count = 0;
   ui_fill((ui_rect_t){0, UI_SELECTED_Y, UI_W, UI_H - UI_SELECTED_Y}, 0, BASE);
   draw_selection(app);
@@ -669,6 +677,7 @@ void ui_draw_selected(ui_app_t *app)
 
 void ui_draw(ui_app_t *app)
 {
+  prefer_font();
   app->area_count = 0;
   ui_clear(BASE);
 

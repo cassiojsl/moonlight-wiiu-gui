@@ -28,10 +28,11 @@ all: $(TESTS:%=run-%)
 run-%: out/%
 	./$<
 
-HEADERS := $(wildcard *.h $(ROOT)/src/*.h $(ROOT)/src/*/*.h)
+HEADERS := $(wildcard *.h $(ROOT)/src/*.h $(ROOT)/src/*/*.h $(ROOT)/src/ui/lang/*.h)
 
 .SECONDARY:
 .SECONDEXPANSION:
+out/render_screens: LDLIBS += -Wl,--wrap=ui_text -Wl,--wrap=ui_text_wrap
 out/%: %.c $$($$*_SRC) $(HEADERS) Makefile
 	@mkdir -p out
 	$(CC) $(CFLAGS) -o $@ $< $($*_SRC) $(LDLIBS)

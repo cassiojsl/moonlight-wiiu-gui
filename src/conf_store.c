@@ -27,6 +27,7 @@ typedef enum {
   KEY_PACKETSIZE,
   KEY_APP_LIMIT,
   KEY_ANIMATIONS,
+  KEY_LANGUAGE,
   KEY_AUTO_RETRY,
   KEY_CLOSE_OTHER,
   KEY_APP,
@@ -56,6 +57,7 @@ static const char *const key_names[KEY_COUNT] = {
   [KEY_PACKETSIZE] = "packetsize",
   [KEY_APP_LIMIT] = "app_limit",
   [KEY_ANIMATIONS] = "animations",
+  [KEY_LANGUAGE] = "language",
   [KEY_AUTO_RETRY] = "auto_retry",
   [KEY_CLOSE_OTHER] = "close_other",
   [KEY_APP] = "app",
@@ -63,6 +65,10 @@ static const char *const key_names[KEY_COUNT] = {
   [KEY_QUITAPPAFTER] = "quitappafter",
   [KEY_LAST_ADDRESS] = "last_address",
   [KEY_LAST_APP] = "last_app",
+};
+
+static const char *const language_names[LANG_COUNT] = {
+  "auto", "en", "pt", "fr", "de", "it", "es", "nl", "ru", "ja", "ko", "zh", "tw",
 };
 
 #define VALUE_SIZE 256
@@ -203,6 +209,13 @@ static void set_value(PCONFIGURATION config, conf_key_t key, const char *value) 
   case KEY_GAMEPAD_VIDEO:
     config->gamepad_video = strcasecmp(value, "false") != 0;
     break;
+  case KEY_LANGUAGE:
+    config->language = LANG_AUTO;
+    for (int i = 0; i < LANG_COUNT; i++) {
+      if (strcasecmp(value, language_names[i]) == 0)
+        config->language = i;
+    }
+    break;
   case KEY_AUDIO_OUTPUT:
     config->audio_output = strcasecmp(value, "tv") == 0        ? AUDIO_OUTPUT_TV
                            : strcasecmp(value, "gamepad") == 0 ? AUDIO_OUTPUT_GAMEPAD
@@ -320,6 +333,9 @@ static void format_value(const CONFIGURATION *config, conf_key_t key, char out[V
     break;
   case KEY_GAMEPAD_VIDEO:
     text = config->gamepad_video ? "true" : "false";
+    break;
+  case KEY_LANGUAGE:
+    text = language_names[config->language];
     break;
   case KEY_AUDIO_OUTPUT:
     text = config->audio_output == AUDIO_OUTPUT_TV        ? "tv"
