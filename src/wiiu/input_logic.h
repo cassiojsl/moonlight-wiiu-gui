@@ -27,6 +27,25 @@ typedef struct {
 // Whether HOME was pressed. Ignores a button which was already held at the start.
 bool home_pressed(home_button_t *state, bool held);
 
+// How long HOME has to be held during the stream to open the menu
+#define HOME_HOLD 1000
+// How long the PC sees the guide button after a short press
+#define GUIDE_TIME 100
+
+typedef enum { HOME_NONE, HOME_GUIDE, HOME_MENU } home_action_t;
+
+typedef struct {
+  bool released;
+  bool down;
+  uint64_t down_since;
+  uint64_t guide_until;
+} home_stream_t;
+
+// What HOME does during the stream. A short press is the guide button, which is only
+// known once it is released, and holding it opens the menu. Ignores a button which
+// was already held at the start. The time is in milliseconds.
+home_action_t home_stream(home_stream_t *state, bool held, uint64_t now);
+
 // Whether HOME isn't held anymore for a while. The time is in milliseconds.
 bool home_let_go(home_button_t *state, bool held, uint64_t now);
 

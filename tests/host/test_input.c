@@ -58,6 +58,45 @@ static void test_home_once(void) {
   CHECK(home_pressed(&home, true)); // a short press is enough
 }
 
+static void test_home_short_press(void) {
+  home_stream_t home = {0};
+  CHECK_INT(home_stream(&home, false, 1000), HOME_NONE);
+  CHECK_INT(home_stream(&home, true, 1016), HOME_NONE); // could still become a long press
+  CHECK_INT(home_stream(&home, true, 1015 + HOME_HOLD), HOME_NONE);
+  CHECK_INT(home_stream(&home, false, 2000), HOME_GUIDE);
+  CHECK_INT(home_stream(&home, false, 1999 + GUIDE_TIME), HOME_GUIDE);
+  CHECK_INT(home_stream(&home, false, 2000 + GUIDE_TIME), HOME_NONE);
+}
+
+static void test_home_two_short_presses(void) {
+  home_stream_t home = {0};
+  home_stream(&home, false, 1000);
+  home_stream(&home, true, 1016);
+  CHECK_INT(home_stream(&home, false, 1032), HOME_GUIDE);
+  CHECK_INT(home_stream(&home, true, 1048), HOME_NONE); // the PC has to see two presses
+  CHECK_INT(home_stream(&home, false, 1064), HOME_GUIDE);
+}
+
+static void test_home_long_press(void) {
+  home_stream_t home = {0};
+  home_stream(&home, false, 1000);
+  CHECK_INT(home_stream(&home, true, 1016), HOME_NONE);
+  CHECK_INT(home_stream(&home, true, 1016 + HOME_HOLD), HOME_MENU);
+  // Only once, and letting go doesn't reach the PC
+  CHECK_INT(home_stream(&home, true, 1032 + HOME_HOLD), HOME_NONE);
+  CHECK_INT(home_stream(&home, false, 1048 + HOME_HOLD), HOME_NONE);
+}
+
+static void test_home_held_at_start(void) {
+  home_stream_t home = {0};
+  // The press which closed the menu
+  CHECK_INT(home_stream(&home, true, 1000), HOME_NONE);
+  CHECK_INT(home_stream(&home, true, 1000 + 2 * HOME_HOLD), HOME_NONE);
+  CHECK_INT(home_stream(&home, false, 5000), HOME_NONE);
+  CHECK_INT(home_stream(&home, true, 5016), HOME_NONE);
+  CHECK_INT(home_stream(&home, false, 5032), HOME_GUIDE);
+}
+
 static void test_home_menu_waits(void) {
   home_button_t home = {0};
   // The press which ended the stream must not open the HOME menu as well
@@ -76,6 +115,10 @@ int main(void) {
   RUN(test_repeat);
   RUN(test_scale);
   RUN(test_home_once);
+  RUN(test_home_short_press);
+  RUN(test_home_two_short_presses);
+  RUN(test_home_long_press);
+  RUN(test_home_held_at_start);
   RUN(test_home_menu_waits);
   return 0;
 }

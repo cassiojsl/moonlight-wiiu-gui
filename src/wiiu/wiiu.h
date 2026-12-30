@@ -66,7 +66,7 @@ void wiiu_input_home_wait(void);
 bool wiiu_input_home_let_go(void);
 // Releases everything on the PC, for when the input thread is stopped but the stream goes on
 void wiiu_input_release(void);
-// Whether HOME was pressed to open the menu
+// Whether HOME was held to open the menu
 bool wiiu_input_stop_requested(void);
 void start_input_thread(void);
 void stop_input_thread(void);

@@ -53,7 +53,7 @@
 [STR_RESUME] = "Voltar para a transmissão",
 [STR_END_STREAM] = "Encerrar a transmissão",
 [STR_ENDING] = "Encerrando a transmissão…",
-[STR_HOME_HINT] = "Durante a transmissão, aperte HOME para abrir o menu.",
+[STR_HOME_HINT] = "Durante a transmissão, segure HOME para abrir o menu.",
 [STR_NO_APPS] = "Este PC não tem aplicativos",
 [STR_NO_APPS_BODY] = "Adicione um no Sunshine, na aba Applications, e conecte de novo.",
 [STR_LAST_USED_INFO] = "Usado da última vez. %s",

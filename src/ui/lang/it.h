@@ -53,7 +53,7 @@
 [STR_RESUME] = "Torna allo streaming",
 [STR_END_STREAM] = "Termina lo streaming",
 [STR_ENDING] = "Chiusura dello streaming…",
-[STR_HOME_HINT] = "Durante lo streaming, premi HOME per aprire il menu.",
+[STR_HOME_HINT] = "Durante lo streaming, tieni premuto HOME per aprire il menu.",
 [STR_NO_APPS] = "Questo PC non ha applicazioni",
 [STR_NO_APPS_BODY] = "Aggiungine una in Sunshine, nella scheda Applications, e connettiti di nuovo.",
 [STR_LAST_USED_INFO] = "Usata l'ultima volta. %s",

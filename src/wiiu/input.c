@@ -25,7 +25,7 @@ static int move_rest_y = 0;
 
 // The input is read inside of an alarm, where nothing is allowed to wait
 static volatile bool stop_requested = false;
-static home_button_t home;
+static home_stream_t vpad_stream_home, kpad_stream_home[4];
 
 static char lastTouched = 0;
 static char touched = 0;
@@ -137,8 +137,17 @@ void wiiu_input_init(void)
 	WPADEnableURCC(1);
 }
 
+// Returns true while the guide button is pressed on the PC
+static bool update_home(home_stream_t *state, bool held)
+{
+  home_action_t action = home_stream(state, held, millis());
+  if (action == HOME_MENU)
+    stop_requested = true;
+  return action == HOME_GUIDE;
+}
+
 void wiiu_input_update(void) {
-  bool home_held = false;
+  bool vpad_guide = false;
   short controllerNumber = 0;
   short gamepad_mask = 0;
 
@@ -150,7 +159,9 @@ void wiiu_input_update(void) {
   VPADRead(VPAD_CHAN_0, &vpad, 1, &err);
   if (err == VPAD_READ_SUCCESS) {
     // This has to work even if the GamePad isn't used as a controller
-    home_held = vpad.hold & VPAD_BUTTON_HOME;
+    vpad_guide = update_home(&vpad_stream_home, vpad.hold & VPAD_BUTTON_HOME);
+  } else if (err != VPAD_READ_NO_SAMPLES) {
+    memset(&vpad_stream_home, 0, sizeof(vpad_stream_home));
   }
   if (err == VPAD_READ_SUCCESS && !disable_gamepad && !view_only) {
     uint32_t btns = vpad.hold;
@@ -179,6 +190,8 @@ void wiiu_input_update(void) {
     CHECKBTN(VPAD_BUTTON_PLUS,    PLAY_FLAG);
     CHECKBTN(VPAD_BUTTON_MINUS,   BACK_FLAG);
 #undef CHECKBTN
+    if (vpad_guide)
+      buttonFlags |= SPECIAL_FLAG;
 
     LiSendMultiControllerEvent(controllerNumber++, gamepad_mask, buttonFlags,
       (vpad.hold & VPAD_BUTTON_ZL) ? 0xFF : 0,
@@ -224,9 +237,8 @@ void wiiu_input_update(void) {
         CHECKBTN(WPAD_PRO_BUTTON_MINUS,   BACK_FLAG);
 #undef CHECKBTN
 
-        // HOME ends the stream, so it isn't sent to the PC
-        if (btns & WPAD_PRO_BUTTON_HOME)
-          home_held = true;
+        if (update_home(&kpad_stream_home[i], btns & WPAD_PRO_BUTTON_HOME))
+          buttonFlags |= SPECIAL_FLAG;
 
         if (view_only) {
           controllerNumber++;
@@ -268,9 +280,8 @@ void wiiu_input_update(void) {
         CHECKBTN(WPAD_CLASSIC_BUTTON_MINUS,   BACK_FLAG);
 #undef CHECKBTN
 
-        // HOME ends the stream, so it isn't sent to the PC
-        if (btns & WPAD_CLASSIC_BUTTON_HOME)
-          home_held = true;
+        if (update_home(&kpad_stream_home[i], btns & WPAD_CLASSIC_BUTTON_HOME))
+          buttonFlags |= SPECIAL_FLAG;
 
         if (view_only) {
           controllerNumber++;
@@ -284,10 +295,10 @@ void wiiu_input_update(void) {
           kpad_data.classic.rightStick.x * INT16_MAX, kpad_data.classic.rightStick.y * INT16_MAX);
       }
     }
+    else if (kpad_err != KPAD_ERROR_OK && kpad_err != KPAD_ERROR_NO_SAMPLES) {
+      memset(&kpad_stream_home[i], 0, sizeof(kpad_stream_home[i]));
+    }
   }
-
-  if (home_pressed(&home, home_held))
-    stop_requested = true;
 }
 
 uint32_t wiiu_input_num_controllers(void)
@@ -497,7 +508,8 @@ void start_input_thread(void)
 
   thread_running = 1;
   stop_requested = false;
-  memset(&home, 0, sizeof(home));
+  memset(&vpad_stream_home, 0, sizeof(vpad_stream_home));
+  memset(kpad_stream_home, 0, sizeof(kpad_stream_home));
   // A finger could have been on the screen when the last stream ended
   touched = 0;
   lastTouched = 0;

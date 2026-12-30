@@ -15,7 +15,7 @@ This is an unofficial version. Please don't report problems with it on the origi
 | ![Pairing with a PIN](images/pairing.png) | ![List of computers](images/computers.png) |
 | Pair with a PIN | Saved computers |
 | ![Menu during the stream](images/menu.png) | ![Error with a suggestion](images/error.png) |
-| Menu during the stream (HOME) | Errors suggest what to do |
+| Menu during the stream (hold HOME) | Errors suggest what to do |
 | ![Video settings](images/settings-video.png) | ![Session settings](images/settings-session.png) |
 | Video settings | Session settings |
 
@@ -28,7 +28,7 @@ The stream itself still works like in the original. This version changes what ha
 * **Choose what to stream**: the start screen shows the applications of the PC with their covers, so nothing depends on an application called "Steam" anymore.
 * **Find PCs automatically**: search the network instead of typing an IP address. Up to 16 PCs can be saved.
 * **All settings on the console**: the SD card stays in the Wii U, and changes can be tried right away.
-* **Menu during the stream**: press HOME to go back to the stream or to end it.
+* **Menu during the stream**: hold HOME for a second to go back to the stream or to end it. A short press is the Xbox button on the PC.
 * **Errors which help**: they explain what happened, and a stream which fails can start again by itself.
 * **Sound where you want it**: on the TV, the GamePad or both.
 * **Twelve languages**: English, Portuguese, French, German, Italian, Spanish, Dutch, Russian, Japanese, Korean, and simplified and traditional Chinese. It follows the language of the console, and another one can be chosen in the settings.
@@ -78,7 +78,7 @@ The stream itself still works like in the original. This version changes what ha
 | + | Settings |
 | - | Close Moonlight |
 
-HOME opens the menu during the stream. The interface also works with the touch screen, Wii U Pro Controllers and Classic Controllers (Pro).
+During the stream, a short press of HOME is the Xbox button on the PC, and holding it for a second opens the menu. The interface also works with the touch screen, Wii U Pro Controllers and Classic Controllers (Pro).
 
 ## Troubleshooting
 

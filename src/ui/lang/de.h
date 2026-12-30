@@ -53,7 +53,7 @@
 [STR_RESUME] = "Zurück zum Stream",
 [STR_END_STREAM] = "Stream beenden",
 [STR_ENDING] = "Der Stream wird beendet…",
-[STR_HOME_HINT] = "Drücke während des Streams HOME, um das Menü zu öffnen.",
+[STR_HOME_HINT] = "Halte während des Streams HOME gedrückt, um das Menü zu öffnen.",
 [STR_NO_APPS] = "Dieser PC hat keine Anwendungen",
 [STR_NO_APPS_BODY] = "Füge in Sunshine im Tab Applications eine hinzu und verbinde dich neu.",
 [STR_LAST_USED_INFO] = "Zuletzt verwendet. %s",

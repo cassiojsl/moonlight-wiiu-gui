@@ -53,7 +53,7 @@
 [STR_RESUME] = "스트리밍으로 돌아가기",
 [STR_END_STREAM] = "스트리밍 종료",
 [STR_ENDING] = "스트리밍을 종료하는 중…",
-[STR_HOME_HINT] = "스트리밍 중에 HOME을 누르면 메뉴가 열립니다.",
+[STR_HOME_HINT] = "스트리밍 중에 HOME을 길게 누르면 메뉴가 열립니다.",
 [STR_NO_APPS] = "이 PC에는 앱이 없습니다",
 [STR_NO_APPS_BODY] = "Sunshine의 Applications 탭에서 추가한 뒤 다시 연결하세요.",
 [STR_LAST_USED_INFO] = "마지막으로 사용함. %s",

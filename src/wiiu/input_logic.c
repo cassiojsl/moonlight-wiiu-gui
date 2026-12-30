@@ -28,6 +28,30 @@ bool home_pressed(home_button_t *state, bool held)
   return held && state->released;
 }
 
+home_action_t home_stream(home_stream_t *state, bool held, uint64_t now)
+{
+  if (held) {
+    if (!state->released)
+      return HOME_NONE;
+    if (!state->down) {
+      state->down = true;
+      state->down_since = now;
+      state->guide_until = 0;
+    }
+    if (now - state->down_since < HOME_HOLD)
+      return HOME_NONE;
+    // Nothing else happens until it is released
+    state->released = false;
+    state->down = false;
+    return HOME_MENU;
+  }
+  if (state->down)
+    state->guide_until = now + GUIDE_TIME;
+  state->down = false;
+  state->released = true;
+  return now < state->guide_until ? HOME_GUIDE : HOME_NONE;
+}
+
 bool home_let_go(home_button_t *state, bool held, uint64_t now)
 {
   if (held) {

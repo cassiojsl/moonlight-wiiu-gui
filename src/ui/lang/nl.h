@@ -53,7 +53,7 @@
 [STR_RESUME] = "Terug naar de stream",
 [STR_END_STREAM] = "Stream beëindigen",
 [STR_ENDING] = "De stream wordt beëindigd…",
-[STR_HOME_HINT] = "Druk tijdens de stream op HOME om het menu te openen.",
+[STR_HOME_HINT] = "Houd tijdens de stream HOME ingedrukt om het menu te openen.",
 [STR_NO_APPS] = "Deze pc heeft geen toepassingen",
 [STR_NO_APPS_BODY] = "Voeg er een toe in Sunshine, op het tabblad Applications, en maak opnieuw verbinding.",
 [STR_LAST_USED_INFO] = "Laatst gebruikt. %s",

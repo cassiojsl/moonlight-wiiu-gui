@@ -53,7 +53,7 @@
 [STR_RESUME] = "ストリーミングに戻る",
 [STR_END_STREAM] = "ストリーミングを終了",
 [STR_ENDING] = "ストリーミングを終了しています…",
-[STR_HOME_HINT] = "ストリーミング中にHOMEを押すとメニューが開きます。",
+[STR_HOME_HINT] = "ストリーミング中にHOMEを長押しするとメニューが開きます。",
 [STR_NO_APPS] = "このPCにはアプリがありません",
 [STR_NO_APPS_BODY] = "SunshineのApplicationsタブで追加してから、もう一度接続してください。",
 [STR_LAST_USED_INFO] = "前回使用。%s",

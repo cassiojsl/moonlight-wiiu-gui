@@ -58,7 +58,7 @@
   X(STR_RESUME, "Back to the stream") \
   X(STR_END_STREAM, "End the stream") \
   X(STR_ENDING, "Ending the stream…") \
-  X(STR_HOME_HINT, "Press HOME during the stream to open the menu.") \
+  X(STR_HOME_HINT, "Hold HOME during the stream to open the menu.") \
   X(STR_NO_APPS, "This PC has no applications") \
   X(STR_NO_APPS_BODY, "Add one in Sunshine, on the Applications tab, and connect again.") \
   X(STR_LAST_USED_INFO, "Used last time. %s") \

@@ -53,7 +53,7 @@
 [STR_RESUME] = "返回串流",
 [STR_END_STREAM] = "结束串流",
 [STR_ENDING] = "正在结束串流…",
-[STR_HOME_HINT] = "串流时按 HOME 可打开菜单。",
+[STR_HOME_HINT] = "串流时长按 HOME 可打开菜单。",
 [STR_NO_APPS] = "此电脑没有应用",
 [STR_NO_APPS_BODY] = "请在 Sunshine 的 Applications 选项卡中添加，然后重新连接。",
 [STR_LAST_USED_INFO] = "上次使用。%s",
