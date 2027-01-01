@@ -55,6 +55,9 @@
   X(STR_STARTING_VIDEO, "Starting the video from %s") \
   X(STR_PAUSED_TITLE, "The stream is still running") \
   X(STR_PAUSED_BODY, "The game on the PC isn't paused. Press HOME or B to go back to it.") \
+  X(STR_SHOW_STATS, "Show statistics") \
+  X(STR_HIDE_STATS, "Hide statistics") \
+  X(STR_STATS_LINE, "%s · %d fps · %s · network %s ms · %s%% lost") \
   X(STR_RESUME, "Back to the stream") \
   X(STR_END_STREAM, "End the stream") \
   X(STR_ENDING, "Ending the stream…") \
@@ -127,6 +130,8 @@
   X(STR_GAMEPAD_VIDEO_HELP, "Turn off to play only on the TV") \
   X(STR_LAN_TIP, "Tip: for a steadier picture, connect the Wii U by cable with a USB LAN adapter (Ethernet) instead of Wi-Fi.") \
   X(STR_VIDEO_TIP, "Recommended starting point: 720p, 30 fps and 5 Mbps.") \
+  X(STR_STATS, "Statistics") \
+  X(STR_STATS_HELP, "In a corner during the stream") \
   X(STR_AUDIO_OUTPUT, "Sound output") \
   X(STR_AUDIO_OUTPUT_HELP, "Where the sound of the game plays") \
   X(STR_OUTPUT_BOTH, "TV and GamePad") \
@@ -146,8 +151,12 @@
   X(STR_TOUCH_RELATIVE, "Mouse, like a touchpad") \
   X(STR_TOUCH_ABSOLUTE, "Mouse, where you touch") \
   X(STR_TOUCH_SCREEN, "Touch screen") \
+  X(STR_TOUCHPAD_TIP, "Hold still to right-click, drag along the right edge to scroll.") \
+  X(STR_TOUCH_EDGE_TIP, "Drag along the right edge to scroll.") \
   X(STR_SENSITIVITY, "Touch sensitivity") \
   X(STR_SENSITIVITY_HELP, "Mouse speed in touchpad mode") \
+  X(STR_RUMBLE, "Vibration") \
+  X(STR_RUMBLE_HELP, "Controllers vibrate with the game") \
   X(STR_VIEWONLY, "Watch only") \
   X(STR_VIEWONLY_HELP, "Sends no input to the PC") \
   X(STR_REMOTE, "Network type") \

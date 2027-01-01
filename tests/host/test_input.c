@@ -109,6 +109,70 @@ static void test_home_menu_waits(void) {
   CHECK(home_let_go(&home, false, 3700 + HOME_DELAY));
 }
 
+static touch_gesture_t gesture;
+
+// Puts the finger down and waits until the position is reliable at 1000
+static void finger_down(int x, int y) {
+  gesture = (touch_gesture_t){0};
+  touch_action_t action = touch_gesture(&gesture, true, x + 50, y + 50, 984);
+  CHECK(!action.tap && !action.right_click && !action.scroll);
+  action = touch_gesture(&gesture, true, x, y, 1000);
+  CHECK(!action.tap && !action.right_click && !action.scroll);
+}
+
+static void test_touch_tap(void) {
+  finger_down(400, 300);
+  CHECK(!gesture.edge);
+  CHECK(touch_gesture(&gesture, false, 0, 0, 1050).tap);
+  CHECK(!touch_gesture(&gesture, false, 0, 0, 1066).tap);
+  // Lifted before the position was reliable
+  touch_gesture(&gesture, true, 400, 300, 2000);
+  CHECK(touch_gesture(&gesture, false, 0, 0, 2016).tap);
+}
+
+static void test_touch_right_click(void) {
+  finger_down(400, 300);
+  CHECK(!touch_gesture(&gesture, true, 400 + TOUCH_REST, 300, 999 + TOUCH_HOLD).right_click);
+  CHECK(touch_gesture(&gesture, true, 400, 300 - TOUCH_REST, 1000 + TOUCH_HOLD).right_click);
+  CHECK(!touch_gesture(&gesture, true, 400, 300, 5000).right_click); // only once
+}
+
+static void test_touch_drag(void) {
+  finger_down(400, 300);
+  touch_action_t action = touch_gesture(&gesture, true, 401 + TOUCH_REST, 300, 1016);
+  CHECK(!action.scroll);
+  // Coming back or passing the edge changes nothing
+  CHECK(!touch_gesture(&gesture, true, 400, 300, 5000).right_click);
+  CHECK_INT(touch_gesture(&gesture, true, 1270, 500, 5016).scroll, 0);
+  CHECK(!gesture.edge);
+  CHECK(!touch_gesture(&gesture, false, 0, 0, 5032).tap);
+}
+
+static void test_touch_scroll(void) {
+  finger_down(TOUCH_EDGE, 300);
+  CHECK(gesture.edge);
+  CHECK_INT(touch_gesture(&gesture, true, TOUCH_EDGE, 300 + TOUCH_REST, 1016).scroll, 0);
+  CHECK_INT(touch_gesture(&gesture, true, TOUCH_EDGE, 340, 1032).scroll, 120); // nothing is lost
+  CHECK_INT(touch_gesture(&gesture, true, 200, 340, 1048).scroll, 0);
+  CHECK_INT(touch_gesture(&gesture, true, 200, 300, 1064).scroll, -120);
+  CHECK(!touch_gesture(&gesture, true, 200, 300, 9000).right_click);
+  CHECK(!touch_gesture(&gesture, false, 0, 0, 9016).tap);
+}
+
+static void test_rumble(void) {
+  CHECK_INT(rumble_level(0, 0), 0);
+  CHECK_INT(rumble_level(1000, 0), 0);
+  CHECK_INT(rumble_level(5000, 0), RUMBLE_MIN);
+  CHECK_INT(rumble_level(0, 32768), 4);
+  CHECK_INT(rumble_level(65535, 0), RUMBLE_LEVELS);
+  CHECK_INT(rumble_pattern(0), 0);
+  CHECK_INT(rumble_pattern(2), 0x88);
+  CHECK_INT(rumble_pattern(4), 0xaa);
+  CHECK_INT(rumble_pattern(RUMBLE_LEVELS), 0xff);
+  for (int level = 0; level <= RUMBLE_LEVELS; level++)
+    CHECK_INT(__builtin_popcount(rumble_pattern(level)), level);
+}
+
 int main(void) {
   RUN(test_press_once);
   RUN(test_short_press);
@@ -120,5 +184,10 @@ int main(void) {
   RUN(test_home_long_press);
   RUN(test_home_held_at_start);
   RUN(test_home_menu_waits);
+  RUN(test_rumble);
+  RUN(test_touch_tap);
+  RUN(test_touch_right_click);
+  RUN(test_touch_drag);
+  RUN(test_touch_scroll);
   return 0;
 }

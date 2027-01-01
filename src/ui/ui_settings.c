@@ -10,6 +10,7 @@ typedef enum {
   OPT_BITRATE,
   OPT_COLOR_RANGE,
   OPT_GAMEPAD_VIDEO,
+  OPT_STATS,
   OPT_AUDIO_OUTPUT,
   OPT_SURROUND,
   OPT_LOCALAUDIO,
@@ -17,6 +18,7 @@ typedef enum {
   OPT_LAYOUT,
   OPT_TOUCH,
   OPT_SENSITIVITY,
+  OPT_RUMBLE,
   OPT_VIEWONLY,
   OPT_REMOTE,
   OPT_PACKET,
@@ -31,16 +33,17 @@ typedef enum {
   OPT_LANGUAGE,
 } option_t;
 
-#define MAX_ROWS 5
+#define MAX_ROWS 6
 
 static const struct {
   ui_string_id_t name;
   int count;
   option_t rows[MAX_ROWS];
 } sections[SEC_COUNT] = {
-  [SEC_VIDEO] = {STR_VIDEO, 5, {OPT_RESOLUTION, OPT_FPS, OPT_BITRATE, OPT_COLOR_RANGE, OPT_GAMEPAD_VIDEO}},
+  [SEC_VIDEO] = {STR_VIDEO, 6, {OPT_RESOLUTION, OPT_FPS, OPT_BITRATE, OPT_COLOR_RANGE, OPT_GAMEPAD_VIDEO, OPT_STATS}},
   [SEC_AUDIO] = {STR_AUDIO, 3, {OPT_AUDIO_OUTPUT, OPT_SURROUND, OPT_LOCALAUDIO}},
-  [SEC_CONTROLS] = {STR_CONTROLS, 5, {OPT_GAMEPAD_CONTROL, OPT_LAYOUT, OPT_TOUCH, OPT_SENSITIVITY, OPT_VIEWONLY}},
+  [SEC_CONTROLS] = {STR_CONTROLS, 6, {OPT_GAMEPAD_CONTROL, OPT_LAYOUT, OPT_TOUCH, OPT_SENSITIVITY, OPT_RUMBLE,
+                                      OPT_VIEWONLY}},
   [SEC_NETWORK] = {STR_NETWORK, 4, {OPT_REMOTE, OPT_PACKET, OPT_AUTO_RETRY, OPT_RESET_KEYS}},
   [SEC_SESSION] = {STR_SESSION, 4, {OPT_DEFAULT_APP, OPT_AUTOSTREAM, OPT_CLOSE_OTHER, OPT_QUIT_AFTER}},
   [SEC_INTERFACE] = {STR_INTERFACE, 3, {OPT_LANGUAGE, OPT_APP_LIMIT, OPT_ANIMATIONS}},
@@ -60,6 +63,7 @@ static const choices_t options[] = {
                    {-1, 1000, 1500, 2000, 3000, 4000, 5000, 6000, 8000, 10000, 13000, 15000, 20000}},
   [OPT_COLOR_RANGE] = {STR_COLOR_RANGE, STR_COLOR_RANGE_HELP, 2, {COLOR_RANGE_FULL, COLOR_RANGE_LIMITED}},
   [OPT_GAMEPAD_VIDEO] = {STR_GAMEPAD_VIDEO, STR_GAMEPAD_VIDEO_HELP, 2, {0, 1}},
+  [OPT_STATS] = {STR_STATS, STR_STATS_HELP, 2, {0, 1}},
   [OPT_AUDIO_OUTPUT] = {STR_AUDIO_OUTPUT, STR_AUDIO_OUTPUT_HELP, 3,
                         {AUDIO_OUTPUT_BOTH, AUDIO_OUTPUT_TV, AUDIO_OUTPUT_GAMEPAD}},
   [OPT_SURROUND] = {STR_SURROUND, STR_SURROUND_HELP, 3,
@@ -71,6 +75,7 @@ static const choices_t options[] = {
                  {MOUSE_MODE_RELATIVE, MOUSE_MODE_ABSOLUTE, MOUSE_MODE_TOUCHSCREEN}},
   [OPT_SENSITIVITY] = {STR_SENSITIVITY, STR_SENSITIVITY_HELP, 12,
                        {25, 50, 75, 100, 125, 150, 175, 200, 225, 250, 275, 300}},
+  [OPT_RUMBLE] = {STR_RUMBLE, STR_RUMBLE_HELP, 2, {0, 1}},
   [OPT_VIEWONLY] = {STR_VIEWONLY, STR_VIEWONLY_HELP, 2, {0, 1}},
   [OPT_REMOTE] = {STR_REMOTE, STR_REMOTE_HELP, 3, {STREAM_CFG_AUTO, STREAM_CFG_LOCAL, STREAM_CFG_REMOTE}},
   [OPT_PACKET] = {STR_PACKET, STR_PACKET_HELP, 3, {1024, 1200, 1392}},
@@ -95,6 +100,7 @@ static int get(const CONFIGURATION *config, option_t option)
   case OPT_BITRATE: return config->stream.bitrate;
   case OPT_COLOR_RANGE: return config->stream.colorRange;
   case OPT_GAMEPAD_VIDEO: return config->gamepad_video;
+  case OPT_STATS: return config->stats;
   case OPT_AUDIO_OUTPUT: return config->audio_output;
   case OPT_SURROUND: return config->stream.audioConfiguration;
   case OPT_LOCALAUDIO: return config->localaudio;
@@ -103,6 +109,7 @@ static int get(const CONFIGURATION *config, option_t option)
   case OPT_TOUCH: return config->mouse_mode;
   case OPT_SENSITIVITY: return config->touch_sensitivity;
   case OPT_VIEWONLY: return config->viewonly;
+  case OPT_RUMBLE: return config->rumble;
   case OPT_REMOTE: return config->stream.streamingRemotely;
   case OPT_PACKET: return config->stream.packetSize;
   case OPT_APP_LIMIT: return config->app_limit;
@@ -130,6 +137,7 @@ static void set(CONFIGURATION *config, option_t option, int value)
   case OPT_BITRATE: config->stream.bitrate = value; break;
   case OPT_COLOR_RANGE: config->stream.colorRange = value; break;
   case OPT_GAMEPAD_VIDEO: config->gamepad_video = value; break;
+  case OPT_STATS: config->stats = value; break;
   case OPT_AUDIO_OUTPUT: config->audio_output = value; break;
   case OPT_SURROUND: config->stream.audioConfiguration = value; break;
   case OPT_LOCALAUDIO: config->localaudio = value; break;
@@ -138,6 +146,7 @@ static void set(CONFIGURATION *config, option_t option, int value)
   case OPT_TOUCH: config->mouse_mode = value; break;
   case OPT_SENSITIVITY: config->touch_sensitivity = value; break;
   case OPT_VIEWONLY: config->viewonly = value; break;
+  case OPT_RUMBLE: config->rumble = value; break;
   case OPT_REMOTE: config->stream.streamingRemotely = value; break;
   case OPT_PACKET: config->stream.packetSize = value; break;
   case OPT_APP_LIMIT: config->app_limit = value; break;
@@ -245,6 +254,8 @@ void ui_settings_value(const ui_app_t *app, ui_section_t section, int row, char 
   case OPT_ANIMATIONS:
   case OPT_AUTO_RETRY:
   case OPT_GAMEPAD_VIDEO:
+  case OPT_STATS:
+  case OPT_RUMBLE:
   case OPT_LOCALAUDIO:
   case OPT_GAMEPAD_CONTROL:
   case OPT_VIEWONLY:

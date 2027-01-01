@@ -15,11 +15,13 @@ typedef enum {
   KEY_BITRATE,
   KEY_COLOR_RANGE,
   KEY_GAMEPAD_VIDEO,
+  KEY_STATS,
   KEY_SURROUND,
   KEY_LOCALAUDIO,
   KEY_AUDIO_OUTPUT,
   KEY_DISABLE_GAMEPAD,
   KEY_SWAP_BUTTONS,
+  KEY_RUMBLE,
   KEY_MOUSE_MODE,
   KEY_TOUCH_SENSITIVITY,
   KEY_VIEWONLY,
@@ -45,11 +47,13 @@ static const char *const key_names[KEY_COUNT] = {
   [KEY_BITRATE] = "bitrate",
   [KEY_COLOR_RANGE] = "color_range",
   [KEY_GAMEPAD_VIDEO] = "gamepad_video",
+  [KEY_STATS] = "stats",
   [KEY_SURROUND] = "surround",
   [KEY_LOCALAUDIO] = "localaudio",
   [KEY_AUDIO_OUTPUT] = "audio_output",
   [KEY_DISABLE_GAMEPAD] = "disable_gamepad",
   [KEY_SWAP_BUTTONS] = "swap_buttons",
+  [KEY_RUMBLE] = "rumble",
   [KEY_MOUSE_MODE] = "mouse_mode",
   [KEY_TOUCH_SENSITIVITY] = "touch_sensitivity",
   [KEY_VIEWONLY] = "viewonly",
@@ -236,6 +240,12 @@ static void set_value(PCONFIGURATION config, conf_key_t key, const char *value) 
   case KEY_SWAP_BUTTONS:
     parse_bool(value, &config->swap_buttons);
     break;
+  case KEY_RUMBLE:
+    parse_bool(value, &config->rumble);
+    break;
+  case KEY_STATS:
+    parse_bool(value, &config->stats);
+    break;
   case KEY_MOUSE_MODE:
     if (strcasecmp(value, "relative") == 0)
       config->mouse_mode = MOUSE_MODE_RELATIVE;
@@ -356,6 +366,12 @@ static void format_value(const CONFIGURATION *config, conf_key_t key, char out[V
     break;
   case KEY_SWAP_BUTTONS:
     text = config->swap_buttons ? "true" : "false";
+    break;
+  case KEY_RUMBLE:
+    text = config->rumble ? "true" : "false";
+    break;
+  case KEY_STATS:
+    text = config->stats ? "true" : "false";
     break;
   case KEY_MOUSE_MODE:
     text = config->mouse_mode == MOUSE_MODE_ABSOLUTE ? "absolute" :

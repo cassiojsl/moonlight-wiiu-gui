@@ -36,6 +36,8 @@ The stream itself still works like in the original. This version changes what ha
 ### More options
 
 * No video on the GamePad, for playing only on the TV
+* Statistics during the stream: frames, bitrate, latency and lost frames
+* Vibration
 * Touch sensitivity
 * Full or limited color range
 * Port of the PC, for when it was changed in Sunshine
@@ -79,6 +81,15 @@ The stream itself still works like in the original. This version changes what ha
 | - | Close Moonlight |
 
 During the stream, a short press of HOME is the Xbox button on the PC, and holding it for a second opens the menu. The interface also works with the touch screen, Wii U Pro Controllers and Classic Controllers (Pro).
+
+### Touch screen during the stream
+
+| Gesture | Mouse, like a touchpad | Mouse, where you touch |
+|---|---|---|
+| Tap | Left click | Left click |
+| Drag | Move the mouse | Drag with the left button |
+| Rest for half a second | Right click | |
+| Drag up or down from the right edge | Scroll | Scroll |
 
 ## Troubleshooting
 

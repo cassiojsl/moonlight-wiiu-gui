@@ -126,6 +126,7 @@ void wiiu_stream_draw(void)
     GX2SetVertexUniformReg(0, 2, tvScreenSize);
     GX2SetAttribBuffer(0, ATTRIB_SIZE, ATTRIB_STRIDE, tvAttribs);
     GX2DrawEx(GX2_PRIMITIVE_MODE_QUADS, 4, 0, 1);
+    wiiu_overlay_draw();
 
     WHBGfxFinishRenderTV();
 
@@ -146,6 +147,7 @@ void wiiu_stream_draw(void)
       GX2SetVertexUniformReg(0, 2, drcScreenSize);
       GX2SetAttribBuffer(0, ATTRIB_SIZE, ATTRIB_STRIDE, drcAttribs);
       GX2DrawEx(GX2_PRIMITIVE_MODE_QUADS, 4, 0, 1);
+      wiiu_overlay_draw();
     }
 
     WHBGfxFinishRenderDRC();

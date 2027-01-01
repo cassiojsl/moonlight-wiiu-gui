@@ -107,6 +107,13 @@ typedef struct {
   uint32_t (*random)(void);
 } ui_backend_t;
 
+// About the running stream
+typedef struct {
+  int fps, kbps;
+  int latency; // round trip to the PC in milliseconds, -1 if unknown
+  int lost_permille;
+} ui_stats_t;
+
 typedef enum { FIELD_NEW_HOST, FIELD_ADDRESS, FIELD_PORT } ui_field_t;
 
 // Keys 0 to 11 are the pad, the last one confirms
@@ -127,6 +134,7 @@ typedef enum {
   ACT_RESET_KEYS,
   ACT_SETTINGS,
   ACT_RESUME,
+  ACT_TOGGLE_STATS,
   ACT_END_STREAM
 } ui_action_t;
 
@@ -263,6 +271,9 @@ const char *ui_host_name(const HOST_ENTRY *host);
 const char *ui_app_name(const ui_app_t *app, int id);
 void ui_format_bitrate(char *out, size_t size, int kbps);
 void ui_format_resolution(char *out, size_t size, const CONFIGURATION *config);
+// All statistics in one line
+#define UI_STATS_SIZE 192
+void ui_format_stats(char *out, size_t size, const CONFIGURATION *config, const ui_stats_t *stats);
 
 // Shared with the settings
 void ui_app_set_notice(ui_app_t *app, bool is_error, const char *text);

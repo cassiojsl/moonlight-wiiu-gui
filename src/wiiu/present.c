@@ -52,6 +52,15 @@ static vertex_t vertices[VERTICES_MAX] __attribute__ ((aligned (GX2_VERTEX_BUFFE
 };
 static int vertex_count = 4;
 
+// The line on top of the stream. The last image could still be in use when the next one is drawn.
+#define OVERLAY_X 24
+#define OVERLAY_Y 20
+static GX2Texture overlays[2];
+static bool overlay_created[2];
+static int overlay;
+static bool overlay_visible;
+static vertex_t overlay_vertices[4] __attribute__ ((aligned (GX2_VERTEX_BUFFER_ALIGNMENT)));
+
 static bool create_texture(GX2Texture *texture, int w, int h)
 {
   memset(texture, 0, sizeof(*texture));
@@ -97,6 +106,11 @@ void wiiu_present_fini(void)
     if (sprite_textures[i].created)
       GX2RDestroySurfaceEx(&sprite_textures[i].texture.surface, GX2R_RESOURCE_BIND_NONE);
     sprite_textures[i].created = false;
+  }
+  for (int i = 0; i < 2; i++) {
+    if (overlay_created[i])
+      GX2RDestroySurfaceEx(&overlays[i].surface, GX2R_RESOURCE_BIND_NONE);
+    overlay_created[i] = false;
   }
 }
 
@@ -231,4 +245,50 @@ void wiiu_present(const ui_app_t *app, int changed_from)
   draw();
   WHBGfxFinishRenderDRC();
   WHBGfxFinishRender();
+}
+
+void wiiu_overlay_set(const char *text)
+{
+  overlay_visible = false;
+  if (text == NULL)
+    return;
+  overlay = !overlay;
+  GX2Texture *image = &overlays[overlay];
+  if (!overlay_created[overlay] && !create_texture(image, UI_STATS_W, UI_STATS_H))
+    return;
+  overlay_created[overlay] = true;
+  uint8_t *px = GX2RLockSurfaceEx(&image->surface, 0, GX2R_RESOURCE_BIND_NONE);
+  if (px == NULL)
+    return;
+  ui_draw_stats(text, px, image->surface.pitch);
+  GX2RUnlockSurfaceEx(&image->surface, 0, GX2R_RESOURCE_BIND_NONE);
+
+  const float left = OVERLAY_X * 2.0f / UI_W - 1, right = (OVERLAY_X + UI_STATS_W) * 2.0f / UI_W - 1;
+  const float top = 1 - OVERLAY_Y * 2.0f / UI_H, bottom = 1 - (OVERLAY_Y + UI_STATS_H) * 2.0f / UI_H;
+  overlay_vertices[0] = (vertex_t){left, bottom, 0, 1};
+  overlay_vertices[1] = (vertex_t){right, bottom, 1, 1};
+  overlay_vertices[2] = (vertex_t){right, top, 1, 0};
+  overlay_vertices[3] = (vertex_t){left, top, 0, 0};
+  GX2Invalidate(GX2_INVALIDATE_MODE_CPU_ATTRIBUTE_BUFFER, overlay_vertices, sizeof(overlay_vertices));
+  overlay_visible = true;
+}
+
+void wiiu_overlay_draw(void)
+{
+  if (!overlay_visible)
+    return;
+  GX2SetFetchShader(&shader.fetchShader);
+  GX2SetVertexShader(shader.vertexShader);
+  GX2SetPixelShader(shader.pixelShader);
+  GX2SetPixelTexture(&overlays[overlay], 0);
+  GX2SetPixelSampler(&sampler, 0);
+  GX2SetAttribBuffer(0, sizeof(overlay_vertices), sizeof(*overlay_vertices), overlay_vertices);
+  // The colors are already multiplied with alpha
+  GX2SetColorControl(GX2_LOGIC_OP_COPY, 1, FALSE, TRUE);
+  GX2SetBlendControl(GX2_RENDER_TARGET_0, GX2_BLEND_MODE_ONE, GX2_BLEND_MODE_INV_SRC_ALPHA,
+                     GX2_BLEND_COMBINE_MODE_ADD, FALSE, GX2_BLEND_MODE_ONE, GX2_BLEND_MODE_INV_SRC_ALPHA,
+                     GX2_BLEND_COMBINE_MODE_ADD);
+  GX2DrawEx(GX2_PRIMITIVE_MODE_QUADS, 4, 0, 1);
+  // The video doesn't need it
+  GX2SetColorControl(GX2_LOGIC_OP_COPY, 0, FALSE, TRUE);
 }

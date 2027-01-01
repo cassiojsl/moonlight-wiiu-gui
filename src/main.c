@@ -88,6 +88,8 @@ static void begin_stream(void) {
   home_locked = false;
   wiiu_proc_set_home_enabled(0);
   wiiu_stream_begin();
+  wiiu_stats_begin(config.stats);
+  wiiu_input_rumble_reset();
   start_input_thread();
   wiiu_log("Streaming");
 }
@@ -118,6 +120,7 @@ static void pause_stream(void) {
 static void resume_stream(void) {
   wiiu_log("Back to the stream");
   paused = false;
+  wiiu_stats_begin(config.stats);
   start_input_thread();
 }
 
@@ -147,10 +150,12 @@ static void run(void) {
     last_tick = now;
 
     if (streaming && !paused) {
-      if (wiiu_input_stop_requested())
+      if (wiiu_input_stop_requested()) {
         pause_stream();
-      else
+      } else {
+        wiiu_stats_update(&config);
         wiiu_stream_draw();
+      }
       continue;
     }
 

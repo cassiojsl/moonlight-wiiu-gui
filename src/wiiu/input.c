@@ -1,6 +1,7 @@
 #include "../config.h"
 #include "wiiu.h"
 #include "input_logic.h"
+#include "../connection.h"
 
 #include <malloc.h>
 #include <string.h>
@@ -19,6 +20,14 @@ static bool swap_buttons = false;
 static mouse_modes mouse_mode = MOUSE_MODE_RELATIVE;
 static int touch_sensitivity = 100;
 static bool view_only = false;
+static bool rumble = false;
+
+// What the PC wants, written by the thread of the connection
+static volatile uint16_t rumble_low[4], rumble_high[4];
+// What the motors do
+static int gamepad_level;
+static uint64_t gamepad_sent;
+static bool motor_on[4];
 
 static int move_rest_x = 0;
 static int move_rest_y = 0;
@@ -37,8 +46,7 @@ static uint16_t last_y = 0;
 #define DRAG_DISTANCE 10
 static uint64_t touchDownMillis = 0;
 
-#define TOUCH_WIDTH 1280
-#define TOUCH_HEIGHT 720
+static touch_gesture_t gesture;
 
 static volatile int thread_running;
 static OSThread inputThread;
@@ -47,9 +55,26 @@ static OSAlarm inputAlarm;
 // ~60 Hz
 #define INPUT_UPDATE_RATE OSMillisecondsToTicks(16)
 
+static void click(int button)
+{
+  LiSendMouseButtonEvent(BUTTON_ACTION_PRESS, button);
+  LiSendMouseButtonEvent(BUTTON_ACTION_RELEASE, button);
+}
+
 void handleTouch(VPADTouchData touch) {
+  touch_action_t action = {0};
+  // The PC has its own gestures for a touch screen
+  if (mouse_mode != MOUSE_MODE_TOUCHSCREEN) {
+    action = touch_gesture(&gesture, touch.touched, touch.x, touch.y, millis());
+    if (action.scroll != 0)
+      LiSendHighResScrollEvent(action.scroll);
+  }
+
   if (mouse_mode == MOUSE_MODE_ABSOLUTE) {
     if (touch.touched) {
+      // The button is only pressed once it is clear that the finger doesn't scroll
+      if (gesture.samples < TOUCH_SETTLE || gesture.edge)
+        return;
       LiSendMousePositionEvent(touch.x, touch.y, TOUCH_WIDTH, TOUCH_HEIGHT);
 
       if (!touched) {
@@ -60,6 +85,10 @@ void handleTouch(VPADTouchData touch) {
     else if (touched) {
       LiSendMouseButtonEvent(BUTTON_ACTION_RELEASE, BUTTON_LEFT);
       touched = 0;
+    }
+    else if (action.tap) {
+      LiSendMousePositionEvent(gesture.start_x, gesture.start_y, TOUCH_WIDTH, TOUCH_HEIGHT);
+      click(BUTTON_LEFT);
     }
   }
   else if (mouse_mode == MOUSE_MODE_TOUCHSCREEN) {
@@ -77,6 +106,9 @@ void handleTouch(VPADTouchData touch) {
     }
   }
   else {
+    if (action.right_click)
+      click(BUTTON_RIGHT);
+
     // Just pressed (run this twice to allow touch position to settle)
     if (lastTouched < 2 && touch.touched) {
       touchDownMillis = millis();
@@ -92,13 +124,11 @@ void handleTouch(VPADTouchData touch) {
 
     // Just released
     if (lastTouched && !touch.touched) {
-      if (millis() - touchDownMillis < TAP_MILLIS) {
-        LiSendMouseButtonEvent(BUTTON_ACTION_PRESS, BUTTON_LEFT);
-        LiSendMouseButtonEvent(BUTTON_ACTION_RELEASE, BUTTON_LEFT);
-      }
+      if (action.tap && millis() - touchDownMillis < TAP_MILLIS)
+        click(BUTTON_LEFT);
     }
 
-    if (touch.touched) {
+    if (touch.touched && !gesture.edge) {
       // Holding & dragging screen, not just tapping
       if (millis() - touchDownMillis > TAP_MILLIS || touchDownMillis == 0) {
         int move_x = scale_movement(touch.x - last_x, touch_sensitivity, &move_rest_x);
@@ -129,10 +159,26 @@ void wiiu_input_configure(const CONFIGURATION *config)
   mouse_mode = config->mouse_mode;
   touch_sensitivity = config->touch_sensitivity;
   view_only = config->viewonly;
+  rumble = config->rumble;
+}
+
+static void receive_rumble(unsigned short controller, unsigned short low, unsigned short high)
+{
+  if (controller >= 4)
+    return;
+  rumble_low[controller] = low;
+  rumble_high[controller] = high;
+}
+
+void wiiu_input_rumble_reset(void)
+{
+  for (int i = 0; i < 4; i++)
+    rumble_low[i] = rumble_high[i] = 0;
 }
 
 void wiiu_input_init(void)
 {
+  rumble_handler = receive_rumble;
 	KPADInit();
 	WPADEnableURCC(1);
 }
@@ -301,6 +347,70 @@ void wiiu_input_update(void) {
   }
 }
 
+static bool is_controller(WPADExtensionType type)
+{
+  return type == WPAD_EXT_PRO_CONTROLLER || type == WPAD_EXT_CLASSIC || type == WPAD_EXT_MPLUS_CLASSIC;
+}
+
+// A pattern of the GamePad has up to 120 steps, which take about a second
+#define PATTERN_STEPS 120
+// It is sent again before it is over
+#define PATTERN_REPEAT 500
+
+static void rumble_gamepad(int level)
+{
+  static uint8_t pattern[PATTERN_STEPS];
+  if (level == 0) {
+    if (gamepad_level != 0)
+      VPADStopMotor(VPAD_CHAN_0);
+    gamepad_level = 0;
+    return;
+  }
+  uint64_t now = millis();
+  if (level == gamepad_level && now - gamepad_sent < PATTERN_REPEAT)
+    return;
+  memset(pattern, rumble_pattern(level), sizeof(pattern));
+  VPADControlMotor(VPAD_CHAN_0, pattern, PATTERN_STEPS);
+  gamepad_level = level;
+  gamepad_sent = now;
+}
+
+// The controllers have the same order as for the input
+static void update_rumble(void)
+{
+  if (!rumble || view_only)
+    return;
+  int levels[4];
+  for (int i = 0; i < 4; i++)
+    levels[i] = rumble_level(rumble_low[i], rumble_high[i]);
+
+  int number = 0;
+  if (!disable_gamepad)
+    rumble_gamepad(levels[number++]);
+  for (int i = 0; i < 4; i++) {
+    WPADExtensionType type;
+    if (WPADProbe((WPADChan) i, &type) != 0 || !is_controller(type)) {
+      motor_on[i] = false;
+      continue;
+    }
+    bool on = number < 4 && levels[number] >= RUMBLE_SIMPLE_MIN;
+    number++;
+    if (on != motor_on[i])
+      WPADControlMotor((WPADChan) i, on);
+    motor_on[i] = on;
+  }
+}
+
+static void stop_rumble(void)
+{
+  rumble_gamepad(0);
+  for (int i = 0; i < 4; i++) {
+    if (motor_on[i])
+      WPADControlMotor((WPADChan) i, FALSE);
+    motor_on[i] = false;
+  }
+}
+
 uint32_t wiiu_input_num_controllers(void)
 {
   uint32_t numControllers = !disable_gamepad;
@@ -308,9 +418,8 @@ uint32_t wiiu_input_num_controllers(void)
   WPADExtensionType type;
   for (int i = 0; i < 4; i++) {
     if (WPADProbe((WPADChan) i, &type) == 0) {
-      if (type == WPAD_EXT_PRO_CONTROLLER || type == WPAD_EXT_CLASSIC || type == WPAD_EXT_MPLUS_CLASSIC) {
+      if (is_controller(type))
         numControllers++;
-      }
     }
   }
 
@@ -454,7 +563,8 @@ void wiiu_input_release(void)
 {
   if (view_only)
     return;
-  // Lifts the finger
+  // Lifts the finger, which must not count as a tap
+  memset(&gesture, 0, sizeof(gesture));
   VPADTouchData touch = {0};
   if (!disable_gamepad)
     handleTouch(touch);
@@ -478,6 +588,8 @@ static int input_thread_proc(int argc, const char **argv)
 {
   while (thread_running) {
     OSWaitAlarm(&inputAlarm);
+    if (thread_running)
+      update_rumble();
   }
 
   return 0;
@@ -513,6 +625,7 @@ void start_input_thread(void)
   // A finger could have been on the screen when the last stream ended
   touched = 0;
   lastTouched = 0;
+  memset(&gesture, 0, sizeof(gesture));
 
   OSSetThreadName(&inputThread, "PadInput");
   OSSetThreadDeallocator(&inputThread, thread_deallocator);
@@ -530,4 +643,5 @@ void stop_input_thread(void)
   thread_running = 0;
   OSCancelAlarm(&inputAlarm);
   OSJoinThread(&inputThread, NULL);
+  stop_rumble();
 }

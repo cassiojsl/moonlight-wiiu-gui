@@ -30,3 +30,8 @@ typedef struct {
 int ui_sprites(const ui_app_t *app, ui_sprite_t *out);
 // Draws the image of a sprite with colors multiplied with alpha. row is the width of the target in pixels.
 void ui_draw_sprite(const ui_app_t *app, const ui_sprite_t *sprite, uint8_t *px, int row);
+
+// The statistics on top of the stream, drawn like a sprite. What isn't needed stays transparent.
+#define UI_STATS_W 960
+#define UI_STATS_H 44
+void ui_draw_stats(const char *text, uint8_t *px, int row);

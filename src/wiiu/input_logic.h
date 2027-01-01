@@ -49,5 +49,49 @@ home_action_t home_stream(home_stream_t *state, bool held, uint64_t now);
 // Whether HOME isn't held anymore for a while. The time is in milliseconds.
 bool home_let_go(home_button_t *state, bool held, uint64_t now);
 
+// The Wii U can only turn the motors on and off, so there are a few levels made of short pauses
+#define RUMBLE_LEVELS 8
+// Below this the motor doesn't start
+#define RUMBLE_MIN 2
+// Controllers without levels ignore what is weaker
+#define RUMBLE_SIMPLE_MIN 3
+
+// The level for the strength of both motors, 0 for none
+int rumble_level(uint16_t low, uint16_t high);
+// Which of eight steps the motor is on in, the highest bit is the first one
+uint8_t rumble_pattern(int level);
+
+#define TOUCH_WIDTH 1280
+#define TOUCH_HEIGHT 720
+// The position isn't reliable in the first sample
+#define TOUCH_SETTLE 2
+// How far a finger may move and still count as resting
+#define TOUCH_REST 8
+// How long a finger has to rest for a right click
+#define TOUCH_HOLD 500
+// A finger which starts right of this scrolls
+#define TOUCH_EDGE (TOUCH_WIDTH * 92 / 100)
+// 120 is one step of a mouse wheel
+#define SCROLL_PER_PIXEL 3
+
+typedef struct {
+  int samples;
+  bool edge; // the finger started at the edge, so it doesn't move the mouse
+  bool moved;
+  bool held;
+  int start_x, start_y;
+  int last_y;
+  uint64_t start;
+} touch_gesture_t;
+
+typedef struct {
+  bool right_click;
+  bool tap; // the finger was lifted without having moved
+  int scroll; // positive is up. The content follows the finger.
+} touch_action_t;
+
+// Has to be called for every sample. The time is in milliseconds.
+touch_action_t touch_gesture(touch_gesture_t *state, bool touched, int x, int y, uint64_t now);
+
 // Scales a movement and keeps what is lost by rounding for the next one
 int scale_movement(int delta, int percent, int *rest);

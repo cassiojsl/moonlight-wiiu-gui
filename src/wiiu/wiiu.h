@@ -54,6 +54,20 @@ void wiiu_present_fini(void);
 // Shows the interface. Only uploads the rows starting with changed_from, UI_H for none.
 void wiiu_present(const ui_app_t *app, int changed_from);
 
+// Shows a line of text on top of the stream, NULL for none
+void wiiu_overlay_set(const char *text);
+// Has to be called while the TV or the GamePad is drawn
+void wiiu_overlay_draw(void);
+
+// stats
+// Before the first frame of a stream
+void wiiu_stats_reset(void);
+// For every frame which arrived
+void wiiu_stats_frame(int number, int size);
+// Whenever the stream comes to the screen
+void wiiu_stats_begin(bool enable);
+void wiiu_stats_update(const CONFIGURATION *config);
+
 // input
 void wiiu_input_init(void);
 void wiiu_input_configure(const CONFIGURATION *config);
@@ -68,6 +82,8 @@ bool wiiu_input_home_let_go(void);
 void wiiu_input_release(void);
 // Whether HOME was held to open the menu
 bool wiiu_input_stop_requested(void);
+// Forgets the vibration of the last stream
+void wiiu_input_rumble_reset(void);
 void start_input_thread(void);
 void stop_input_thread(void);
 

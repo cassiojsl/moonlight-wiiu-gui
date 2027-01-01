@@ -127,7 +127,7 @@ static void test_roundtrip(void) {
   a.animations = a.auto_retry = false;
   a.audio_output = AUDIO_OUTPUT_GAMEPAD;
   a.localaudio = a.quitappafter = a.viewonly = a.disable_gamepad = a.swap_buttons = a.autostream = true;
-  a.close_other = true;
+  a.close_other = a.stats = a.rumble = true;
   a.mouse_mode = MOUSE_MODE_TOUCHSCREEN;
   a.touch_sensitivity = 150;
   a.app_limit = 8;
@@ -154,7 +154,7 @@ static void test_roundtrip(void) {
   CHECK(!b.animations && !b.auto_retry);
   CHECK_INT(b.audio_output, AUDIO_OUTPUT_GAMEPAD);
   CHECK(b.localaudio && b.quitappafter && b.viewonly && b.disable_gamepad && b.swap_buttons && b.autostream);
-  CHECK(b.close_other);
+  CHECK(b.close_other && b.stats && b.rumble);
   CHECK_INT(b.mouse_mode, MOUSE_MODE_TOUCHSCREEN);
   CHECK_INT(b.touch_sensitivity, 150);
   CHECK_INT(b.app_limit, 8);
@@ -173,7 +173,7 @@ static void test_roundtrip(void) {
   CHECK(conf_load(FILE_PATH, &b));
   CHECK_INT(b.stream.width, 1280);
   CHECK_INT(b.stream.audioConfiguration, AUDIO_CONFIGURATION_STEREO);
-  CHECK(b.gamepad_video && !b.localaudio);
+  CHECK(b.gamepad_video && !b.localaudio && !b.stats && !b.rumble);
   CHECK_INT(b.host_count, 0);
 }
 

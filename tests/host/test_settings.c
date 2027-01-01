@@ -54,7 +54,7 @@ static void check_values(int section, int row, const char *const *expected) {
 
 static void test_every_option(void) {
   begin();
-  CHECK_INT(ui_settings_count(SEC_VIDEO), 5);
+  CHECK_INT(ui_settings_count(SEC_VIDEO), 6);
   check_values(SEC_VIDEO, 0, VALUES("480p", "720p", "1080p"));
   CHECK_INT(config.stream.width, 1920);
   CHECK_INT(config.stream.height, 1080);
@@ -69,6 +69,9 @@ static void test_every_option(void) {
   CHECK_INT(config.stream.colorRange, COLOR_RANGE_LIMITED);
   check_values(SEC_VIDEO, 4, VALUES("Off", "On"));
   CHECK(config.gamepad_video);
+  CHECK_STR(value(SEC_VIDEO, 5), "Off"); // only for those who want them
+  check_values(SEC_VIDEO, 5, VALUES("Off", "On"));
+  CHECK(config.stats);
 
   CHECK_INT(ui_settings_count(SEC_AUDIO), 3);
   check_values(SEC_AUDIO, 0, VALUES("TV and GamePad", "TV only", "GamePad only"));
@@ -78,7 +81,7 @@ static void test_every_option(void) {
   check_values(SEC_AUDIO, 2, VALUES("Off", "On"));
   CHECK(config.localaudio);
 
-  CHECK_INT(ui_settings_count(SEC_CONTROLS), 5);
+  CHECK_INT(ui_settings_count(SEC_CONTROLS), 6);
   check_values(SEC_CONTROLS, 0, VALUES("Off", "On"));
   CHECK(!config.disable_gamepad);
   check_values(SEC_CONTROLS, 1, VALUES("Wii U", "Xbox"));
@@ -88,7 +91,10 @@ static void test_every_option(void) {
   check_values(SEC_CONTROLS, 3, VALUES("25%", "50%", "75%", "100%", "125%", "150%", "175%", "200%", "225%",
                                        "250%", "275%", "300%"));
   CHECK_INT(config.touch_sensitivity, 300);
+  CHECK_STR(value(SEC_CONTROLS, 4), "Off");
   check_values(SEC_CONTROLS, 4, VALUES("Off", "On"));
+  CHECK(config.rumble);
+  check_values(SEC_CONTROLS, 5, VALUES("Off", "On"));
   CHECK(config.viewonly);
 
   CHECK_INT(ui_settings_count(SEC_NETWORK), 4);

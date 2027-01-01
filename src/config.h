@@ -83,8 +83,10 @@ typedef struct _CONFIGURATION {
   bool viewonly;
   bool autostream;
   bool gamepad_video;
+  bool stats; // on top of the stream
   bool disable_gamepad;
   bool swap_buttons;
+  bool rumble;
   mouse_modes mouse_mode;
   int touch_sensitivity; // percent
 } CONFIGURATION, *PCONFIGURATION;

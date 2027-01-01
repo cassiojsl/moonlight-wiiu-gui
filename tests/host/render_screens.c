@@ -360,14 +360,43 @@ static void other_screens(const char *suffix) {
   ui_app_pause(&app);
   SHOT("x28-paused");
   press(UI_DOWN);
+  press(UI_DOWN);
   press(UI_A);
   SHOT("x29-ending");
   settings(SEC_VIDEO, 2, "x0-unused");
   SHOT("x17-video");
   settings(SEC_CONTROLS, 2, "x0-unused");
   SHOT("x18-controls");
+  config.mouse_mode = MOUSE_MODE_ABSOLUTE;
+  SHOT("x39-controls-absolute");
+  config.mouse_mode = MOUSE_MODE_RELATIVE;
   settings(SEC_SESSION, 0, "x0-unused");
   SHOT("x19-session");
+}
+
+// The longest line has to fit as well
+static void stats_line(const char *suffix) {
+  static uint8_t px[UI_STATS_W * UI_STATS_H * 4];
+  char text[UI_STATS_SIZE], path[64];
+  shot_name = "x40-stats";
+  begin();
+  config.stream.width = 1920;
+  config.stream.height = 1080;
+  ui_format_stats(text, sizeof(text), &config, &(ui_stats_t){.fps = 60, .kbps = 19800, .latency = 188, .lost_permille = 1000});
+  ui_draw_stats(text, px, UI_STATS_W);
+  CHECK_INT(px[3], 0); // the corner
+  CHECK_INT(px[(UI_STATS_H / 2 * UI_STATS_W + 8) * 4 + 3], 176);
+  if (!write_files)
+    return;
+  // On top of a bright picture
+  for (int i = 0; i < UI_STATS_W * UI_STATS_H; i++) {
+    int alpha = px[i * 4 + 3];
+    for (int k = 0; k < 4; k++)
+      px[i * 4 + k] += (k < 3 ? 200 : 255) * (255 - alpha) / 255;
+  }
+  snprintf(path, sizeof(path), "out/screens/x40-stats-%s.png", suffix);
+  png_image image = {.version = PNG_IMAGE_VERSION, .width = UI_STATS_W, .height = UI_STATS_H, .format = PNG_FORMAT_RGBA};
+  CHECK(png_image_write_to_file(&image, path, 0, px, 0, NULL));
 }
 
 static void all_settings(const char *suffix) {
@@ -416,6 +445,7 @@ int main(int argc, char **argv) {
     snprintf(suffix, sizeof(suffix), l == LANG_EN ? "en" : l == LANG_PT ? "pt" : "%d", l);
     other_screens(suffix);
     all_settings(suffix);
+    stats_line(suffix);
     if (l == LANG_PT)
       approved_screens();
   }

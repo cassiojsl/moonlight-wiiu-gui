@@ -600,6 +600,11 @@ static void draw_settings(ui_app_t *app)
 
   if (app->section == SEC_VIDEO && app->notice[0] == '\0')
     ui_text(378, 590, 22, DIM, RIGHT - 378, ui_str(STR_VIDEO_TIP));
+  // The gestures can't be found out otherwise. A touch screen has the ones of the PC.
+  if (app->section == SEC_CONTROLS && app->notice[0] == '\0' && !app->config->disable_gamepad &&
+      !app->config->viewonly && app->config->mouse_mode != MOUSE_MODE_TOUCHSCREEN)
+    ui_text(378, 590, 22, DIM, RIGHT - 378,
+            ui_str(app->config->mouse_mode == MOUSE_MODE_ABSOLUTE ? STR_TOUCH_EDGE_TIP : STR_TOUCHPAD_TIP));
   if (app->section == SEC_NETWORK && app->notice[0] == '\0')
     ui_text_wrap((ui_rect_t){378, 556, RIGHT - 378, 0}, 22, DIM, ui_str(STR_LAN_TIP));
   notice(app, (ui_rect_t){378, 564, RIGHT - 378, 0});
@@ -665,6 +670,20 @@ static void prefer_font(void)
   ui_lang_t language = ui_get_language();
   ui_canvas_prefer_font(language == LANG_ZH ? UI_FONT_CHINESE : language == LANG_KO ? UI_FONT_KOREAN :
                         language == LANG_TW ? UI_FONT_TAIWANESE : UI_FONT_STANDARD);
+}
+
+void ui_draw_stats(const char *text, uint8_t *px, int row)
+{
+  prefer_font();
+  for (int y = 0; y < UI_STATS_H; y++)
+    memset(px + y * row * 4, 0, UI_STATS_W * 4);
+  ui_canvas_target(px, UI_STATS_W, UI_STATS_H, row);
+  int width = ui_text_width(text, 22);
+  if (width > UI_STATS_W - 32)
+    width = UI_STATS_W - 32;
+  ui_fill((ui_rect_t){0, 0, width + 32, UI_STATS_H}, 8, (ui_color_t){0, 0, 0, 176});
+  ui_text(16, 30, 22, WHITE, UI_STATS_W - 32, text);
+  ui_canvas_target(NULL, 0, 0, 0);
 }
 
 void ui_draw_selected(ui_app_t *app)

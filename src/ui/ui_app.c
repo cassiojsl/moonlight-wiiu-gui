@@ -118,6 +118,18 @@ void ui_format_resolution(char *out, size_t size, const CONFIGURATION *config)
     snprintf(out, size, "%dx%d", w, h);
 }
 
+void ui_format_stats(char *out, size_t size, const CONFIGURATION *config, const ui_stats_t *stats)
+{
+  char resolution[32], bitrate[32], latency[16] = "–", lost[16];
+  ui_format_resolution(resolution, sizeof(resolution), config);
+  ui_format_bitrate(bitrate, sizeof(bitrate), (stats->kbps + 50) / 100 * 100);
+  if (stats->latency >= 0)
+    snprintf(latency, sizeof(latency), "%d", stats->latency);
+  snprintf(lost, sizeof(lost), "%d%c%d", stats->lost_permille / 10,
+           has_decimal_comma(ui_get_language()) ? ',' : '.', stats->lost_permille % 10);
+  snprintf(out, size, ui_str(STR_STATS_LINE), resolution, stats->fps, bitrate, latency, lost);
+}
+
 static void free_apps(ui_app_entry_t *apps, int count)
 {
   for (int i = 0; i < count; i++)
@@ -573,6 +585,11 @@ static void run_action(ui_app_t *app, ui_action_t action)
     set_screen(app, SCR_SETTINGS);
     break;
   case ACT_RESUME:
+    set_screen(app, SCR_STREAMING);
+    break;
+  case ACT_TOGGLE_STATS:
+    app->config->stats = !app->config->stats;
+    save(app);
     set_screen(app, SCR_STREAMING);
     break;
   case ACT_END_STREAM:
@@ -1232,6 +1249,7 @@ void ui_app_pause(ui_app_t *app)
   snprintf(dialog->title, sizeof(dialog->title), "%s", ui_str(STR_PAUSED_TITLE));
   snprintf(dialog->body, sizeof(dialog->body), "%s", ui_str(STR_PAUSED_BODY));
   add_option(dialog, ACT_RESUME, STR_RESUME, "");
+  add_option(dialog, ACT_TOGGLE_STATS, app->config->stats ? STR_HIDE_STATS : STR_SHOW_STATS, "");
   add_option(dialog, ACT_END_STREAM, STR_END_STREAM, "");
 }
 

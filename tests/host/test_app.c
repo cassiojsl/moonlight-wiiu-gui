@@ -593,6 +593,7 @@ static void test_pause(void) {
 
   begin_paused();
   press(UI_DOWN);
+  press(UI_DOWN);
   press(UI_A);
   CHECK_INT(fake.ends, 1);
   press(UI_A); // only once
@@ -603,6 +604,31 @@ static void test_pause(void) {
   CHECK_INT(app.screen, SCR_CONNECTING);
   send_connected(100);
   CHECK_INT(app.screen, SCR_HOME);
+}
+
+static void test_pause_stats(void) {
+  for (int i = 0; i < 2; i++) {
+    begin_paused();
+    config.stats = i;
+    int saves = fake.saves;
+    ui_app_pause(&app);
+    CHECK_STR(app.dialog.options[1].text, i ? "Hide statistics" : "Show statistics");
+    press(UI_DOWN);
+    press(UI_A);
+    CHECK_INT(config.stats, !i);
+    CHECK_INT(fake.saves, saves + 1);
+    CHECK_INT(fake.ends, 0);
+    CHECK_INT(app.screen, SCR_STREAMING);
+  }
+}
+
+static void test_format_stats(void) {
+  begin_home(0);
+  char text[UI_STATS_SIZE];
+  ui_format_stats(text, sizeof(text), &config, &(ui_stats_t){.fps = 60, .kbps = 9849, .latency = 4, .lost_permille = 2});
+  CHECK_STR(text, "720p · 60 fps · 9.8 Mbps · network 4 ms · 0.2% lost");
+  ui_format_stats(text, sizeof(text), &config, &(ui_stats_t){.latency = -1, .lost_permille = 1000});
+  CHECK_STR(text, "720p · 0 fps · 0 Mbps · network – ms · 100.0% lost");
 }
 
 static void test_connection_lost_while_paused(void) {
@@ -1084,6 +1110,8 @@ int main(void) {
   RUN(test_search_leave);
   RUN(test_search_many);
   RUN(test_pause);
+  RUN(test_pause_stats);
+  RUN(test_format_stats);
   RUN(test_connection_lost_while_paused);
   RUN(test_exit);
   RUN(test_stale_event);

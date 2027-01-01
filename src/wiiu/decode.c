@@ -151,6 +151,7 @@ static int wiiu_decoder_setup(int videoFormat, int width, int height, int redraw
       return -1;
     }
   }
+  wiiu_stats_reset();
   decoded_frames = failed_frames = large_frames = largest_frame = 0;
   visibleHeight = (float) height / H264_FRAME_HEIGHT(height);
 
@@ -182,6 +183,7 @@ static void wiiu_decoder_cleanup() {
 }
 
 static int wiiu_decoder_submit_decode_unit(PDECODE_UNIT decodeUnit) {
+  wiiu_stats_frame(decodeUnit->frameNumber, decodeUnit->fullLength);
   if (decodeUnit->fullLength > largest_frame)
     largest_frame = decodeUnit->fullLength;
   if (decodeUnit->fullLength > DECODER_BUFFER_SIZE) {
