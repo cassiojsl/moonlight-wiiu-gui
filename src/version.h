@@ -1,3 +1,3 @@
 #pragma once
 
-#define VERSION_STRING "v1.8"
+#define VERSION_STRING "v1.9"
