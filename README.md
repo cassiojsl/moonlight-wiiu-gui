@@ -28,7 +28,10 @@ The stream itself still works like in the original. This version changes what ha
 * **Choose what to stream**: the start screen shows the applications of the PC with their covers, so nothing depends on an application called "Steam" anymore.
 * **Find PCs automatically**: search the network instead of typing an IP address. Up to 16 PCs can be saved.
 * **All settings on the console**: the SD card stays in the Wii U, and changes can be tried right away.
-* **Menu during the stream**: hold HOME for a second to go back to the stream or to end it. A short press is the Xbox button on the PC.
+* **HOME does two things**: a short press is the Xbox button on the PC. Hold it for a second to open a menu, where you can go back to the stream, show the statistics or end the stream.
+* **Vibration**: the GamePad, Wii U Pro Controllers and Wii Remotes with a Classic Controller vibrate with the game. Turn it on in the controls settings.
+* **Statistics**: see the frames per second, bitrate, latency and lost frames in a corner while you play. Turn them on in the video settings or in the menu during the stream.
+* **More than a left click**: right-click and scroll with the touch screen of the GamePad, see [the gestures](#touch-screen-during-the-stream).
 * **Errors which help**: they explain what happened, and a stream which fails can start again by itself.
 * **Sound where you want it**: on the TV, the GamePad or both.
 * **Twelve languages**: English, Portuguese, French, German, Italian, Spanish, Dutch, Russian, Japanese, Korean, and simplified and traditional Chinese. It follows the language of the console, and another one can be chosen in the settings.
@@ -36,8 +39,6 @@ The stream itself still works like in the original. This version changes what ha
 ### More options
 
 * No video on the GamePad, for playing only on the TV
-* Statistics during the stream: frames, bitrate, latency and lost frames
-* Vibration
 * Touch sensitivity
 * Full or limited color range
 * Port of the PC, for when it was changed in Sunshine
@@ -93,7 +94,7 @@ During the stream, a short press of HOME is the Xbox button on the PC, and holdi
 
 ## Troubleshooting
 
-* **The stream disconnects or stutters**: start with 480p, 30 fps and 1.5 Mbps in the video settings, then slowly increase the bitrate until the stream is no longer stable.
+* **The stream disconnects or stutters**: start with 480p, 30 fps and 1.5 Mbps in the video settings, then slowly increase the bitrate until the stream is no longer stable. The statistics show how many frames are lost.
 * **The picture looks washed out**: set the color range in the video settings to full, which is the default.
 * **Pairing doesn't work anymore**: use "Reset pairing" in the connection settings. Every PC has to be paired again afterwards.
 * **It says that an application is still open on the PC**: Sunshine doesn't always notice when a game is closed. Set "If another app is open" in the session settings to "Close it".
